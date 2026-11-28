@@ -12,9 +12,9 @@ nfo
 
 ## Description
 
-The time, in ANSI. nfo turns your Pebble Time 2 into an old warez-scene .nfo file: the hours and minutes are set in genuine TheDraw ANSI fonts, stacked like a release group's logo, with the date, battery and weather running up the side like a spine.
+The time, in ANSI. nfo turns your Pebble Time 2 into an old warez-scene .nfo file: the hours and minutes are set in genuine ANSI fonts, stacked like a release group's logo, with the date, battery and weather running up the side like a spine.
 
-- 44 TheDraw ANSI fonts in 190 colour variants. Preview them all at https://tylxr59.github.io/nfo/
+- 44 ANSI fonts in 190 colour variants. Preview them all at https://tylxr59.github.io/nfo/
 - Day, date, battery and weather
 - 12 or 24 hour clock, optional leading zero
 - Optional monospaced digits

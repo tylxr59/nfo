@@ -5,7 +5,7 @@
 <h1 align="center">nfo</h1>
 
 <p align="center">
-  <b>The time, in ANSI.</b> A Pebble Time 2 watchface that looks like a warez-scene <code>.nfo</code> file, with the time set in real TheDraw fonts.
+  <b>The time, in ANSI.</b> A Pebble Time 2 watchface that looks like a warez-scene <code>.nfo</code> file, with the time set in real ANSI fonts.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 ---
 
-The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. Day and date, battery and weather run up the left edge like the spine of a book, leaving the rest of the screen to the time. The default font is CloudCity, and 43 more TheDraw fonts are bundled, each in its original colour variants.
+The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. Day and date, battery and weather run up the left edge like the spine of a book, leaving the rest of the screen to the time. The default font is CloudCity, and 43 more ANSI fonts are bundled, each in its original colour variants.
 
 <p align="center">
   <img src="assets/screenshot.png" alt="nfo on a Pebble Time 2" width="300">
@@ -37,7 +37,7 @@ The hours and minutes sit stacked on the right in a big block-art logo font, lik
 
 | Feature                 | What it does                                                                        |
 | ----------------------- | ----------------------------------------------------------------------------------- |
-| 🔤 **TheDraw fonts**    | Draws HH over MM from the original glyph data, in the DOS 16-colour palette.        |
+| 🔤 **ANSI fonts**       | Draws HH over MM from the original glyph data, in the DOS 16-colour palette.        |
 | 🎨 **190 variants**     | Bundles 44 fonts in all their colour variants, picked from the settings page.       |
 | 📊 **Side strip**       | Shows day, date, battery and temperature as vertical text up the left edge.         |
 | 🕗 **12/24 hour**       | Follows the watch's clock setting, or forces either one, with an optional leading zero. |
@@ -108,7 +108,7 @@ To rebuild an existing release, run **Actions → Release PBW → Run workflow**
 
 ## 🤝 Acknowledgements
 
-- The fonts come from the RoySAC TheDraw font collection. They belong to their original authors.
+- The fonts come from the RoySAC font collection and belong to their original authors. Thanks to [TheDraw Font Preview](https://thedraw.njb1966.com/) for keeping the archive online.
 - The CP437 bitmap fonts are converted from the Linux `kbd` console fonts.
 - Weather data comes from [Open-Meteo](https://open-meteo.com/).
 - Layout ideas come from the BRUTAL, Jealous and Naive watchfaces.
@@ -117,4 +117,4 @@ To rebuild an existing release, run **Actions → Release PBW → Run workflow**
 
 nfo's code is available under the [MIT License](LICENSE).
 
-The bundled TheDraw fonts are historical third-party assets that belong to their original authors, and are not covered by that license.
+The bundled fonts are historical third-party assets that belong to their original authors, and are not covered by that license.
