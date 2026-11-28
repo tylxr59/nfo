@@ -114,6 +114,7 @@ To rebuild an existing release, run **Actions → Release PBW → Run workflow**
 ## 🤝 Acknowledgements
 
 - The fonts come from the RoySAC font collection and belong to their original authors. Thanks to [TheDraw Font Preview](https://thedraw.njb1966.com/) for keeping the archive online.
+- Thanks to [patorjk's Text to ASCII Art Generator (TAAG)](https://patorjk.com/software/taag/), where the fonts in nfo were picked out.
 - The CP437 bitmap fonts are converted from the Linux `kbd` console fonts.
 - Weather data comes from [Open-Meteo](https://open-meteo.com/).
 - Layout ideas come from the BRUTAL, Jealous and Naive watchfaces.
