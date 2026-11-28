@@ -19,7 +19,6 @@
     "displayName": "nfo",
     "uuid": "3f5b110e-7ffa-4fa8-93ae-e2297b151903",
     "sdkVersion": "3",
-    "manifestVersion": 1,
     "enableMultiJS": true,
     "capabilities": [
       "configurable",
@@ -59,6 +58,18 @@
           "file": "fonts/cp437_8x8.bin"
         }
       ]
-    }
+    },
+    "usesPermissions": [
+      "Location",
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com",
+            "tylxr59.github.io"
+          ]
+        }
+      }
+    ]
   }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Declared the permissions nfo uses, so the Pebble app lists them: location for weather, and internet access to Open-Meteo and the font gallery only.
+
 ## 0.2.0
 
 - Changed the layout so the time fills the screen: day, date, battery and weather now run up the left edge as vertical text.
