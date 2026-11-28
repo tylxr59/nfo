@@ -108,7 +108,7 @@ To rebuild an existing release, run **Actions → Release PBW → Run workflow**
 
 ## 🤝 Acknowledgements
 
-- The fonts come from the RoySAC TheDraw font collection, via the [TheDraw Font Preview](https://thedraw.njb1966.com/) mirror. They belong to their original authors.
+- The fonts come from the RoySAC TheDraw font collection. They belong to their original authors.
 - The CP437 bitmap fonts are converted from the Linux `kbd` console fonts.
 - Weather data comes from [Open-Meteo](https://open-meteo.com/).
 - Layout ideas come from the BRUTAL, Jealous and Naive watchfaces.
@@ -117,4 +117,4 @@ To rebuild an existing release, run **Actions → Release PBW → Run workflow**
 
 nfo's code is available under the [MIT License](LICENSE).
 
-The bundled TheDraw fonts are not covered by that license, and their redistribution terms have not been confirmed.
+The bundled TheDraw fonts are historical third-party assets that belong to their original authors, and are not covered by that license.
