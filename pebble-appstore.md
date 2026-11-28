@@ -21,6 +21,11 @@ The time, in ANSI. nfo turns your Pebble Time 2 into an old warez-scene .nfo fil
 
 Weather uses your phone's location and Open-Meteo (no account needed).
 
+## Icons
+
+- `assets/icon-80.png` (80x80, iconSmall)
+- `assets/icon-144.png` (144x144, iconLarge)
+
 ## Platforms
 
 Pebble Time 2 (`emery`)
