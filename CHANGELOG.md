@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Added 200 more fonts, for 244 fonts in 1,021 colour variants. Your chosen font stays the same.
+- Merged related fonts into one family each: Crest, Darrell, Exillian, Font 37 Drip and Madman.
+- Sorted the fonts by name in the settings page and the font gallery.
+- Compressed the font pack so all of them fit in the watchface.
+
 ## 0.2.1
 
 - Declared the permissions nfo uses, so the Pebble app lists them: location for weather, and internet access to Open-Meteo and the font gallery only.

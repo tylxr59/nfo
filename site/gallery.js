@@ -25,6 +25,10 @@
   }
 
   function draw(card) {
+    if (card.canvas.width !== R.W) {
+      card.canvas.width = R.W;
+      card.canvas.height = R.H;
+    }
     var px = R.renderFace(variant(card.id), vga, f8, { hh: state.hh, mm: state.mm, mono: state.mono, stats: stats });
     var ctx = card.canvas.getContext('2d');
     ctx.putImageData(new ImageData(px, R.W, R.H), 0, 0);
@@ -42,7 +46,10 @@
         visible.add(card);
         if (card.drawn !== key()) draw(card);
       } else {
+        // Free the canvas memory of cards far off screen; there are over a thousand of them.
         visible.delete(card);
+        card.canvas.width = card.canvas.height = 0;
+        card.drawn = null;
       }
     });
   }, { rootMargin: '400px 0px' }) : null;

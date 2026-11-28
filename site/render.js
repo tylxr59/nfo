@@ -28,7 +28,7 @@
   // ------------------------------------------------------------ font pack
 
   function Pack(bytes) {
-    if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'NFO1') {
+    if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'NFO2') {
       throw new Error('not an nfo font pack');
     }
     this.b = bytes;
@@ -36,35 +36,42 @@
     this.remapBase = u32(bytes, 8);
   }
 
-  Pack.prototype.plane = function (index, want) {
+  // LZ-decodes plane `index`; see tools/fonts/build_fontpack.py for the format.
+  Pack.prototype.plane = function (index) {
     var b = this.b;
-    var e = 12 + 28 * this.count + 8 * index;
+    var e = 12 + 8 * this.count + 8 * index;
     var off = u32(b, e), packedLen = u16(b, e + 4), rawLen = u16(b, e + 6);
-    if (rawLen !== want) throw new Error('plane size mismatch');
     var out = new Uint8Array(rawLen), i = off, end = off + packedLen, o = 0;
-    while (i < end && o < rawLen) {
-      var c = b[i++];
-      if (c & 0x80) {
-        var n = c & 0x7f, v = i < end ? b[i++] : 0;
-        while (n-- && o < rawLen) out[o++] = v;
-      } else {
-        while (c-- && i < end && o < rawLen) out[o++] = b[i++];
+    while (o < rawLen && i < end) {
+      var flags = b[i++];
+      for (var bit = 0; bit < 8 && o < rawLen; bit++) {
+        if (flags & (1 << bit)) {
+          var v = u16(b, i), dist = (v >> 6) + 1, n = (v & 63) + 3;
+          i += 2;
+          if (dist > o) throw new Error('bad plane ' + index);
+          while (n-- && o < rawLen) { out[o] = out[o - dist]; o++; }
+        } else {
+          out[o++] = b[i++];
+        }
       }
     }
+    if (o !== rawLen) throw new Error('bad plane ' + index);
     return out;
   };
 
   Pack.prototype.variant = function (id) {
-    var b = this.b, rec = 12 + 28 * id;
+    var b = this.b, rec = 12 + 8 * id;
+    var plane = this.plane(u16(b, rec));
     var glyphs = [], cells = 0, rows = 0;
     for (var d = 0; d < 10; d++) {
-      var g = { w: b[rec + 8 + d * 2], h: b[rec + 9 + d * 2], offset: cells };
+      var g = { w: plane[d * 2], h: plane[d * 2 + 1], offset: cells };
       cells += g.w * g.h;
       if (g.h > rows) rows = g.h;
       glyphs.push(g);
     }
-    var chars = this.plane(u16(b, rec), cells);
-    var attrs = this.plane(u16(b, rec + 2), cells);
+    var chars = plane.subarray(20);
+    var attrs = this.plane(u16(b, rec + 2));
+    if (chars.length !== cells || attrs.length !== cells) throw new Error('bad variant ' + id);
     var remap = u16(b, rec + 4);
     if (remap !== 0xffff) {
       var at = this.remapBase + remap, count = Math.min(b[at], 128);

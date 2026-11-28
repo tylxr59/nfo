@@ -1,6 +1,6 @@
 {
   "name": "nfo",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "author": "tylxr",
   "description": "A Pebble Time 2 watchface in the style of warez-scene .nfo files, with the time set in TheDraw ANSI fonts.",

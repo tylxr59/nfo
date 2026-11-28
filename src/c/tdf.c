@@ -3,8 +3,11 @@
 #include "text.h"
 
 #define HEADER_SIZE 12
-#define VARIANT_SIZE 28
+#define VARIANT_SIZE 8
 #define PLANE_SIZE 8
+#define DIMS_SIZE 20  // 10 x (width, height) at the start of a character plane
+#define LZ_LEN_BITS 6
+#define LZ_MIN 3
 #define NO_REMAP 0xFFFF
 
 typedef struct {
@@ -37,46 +40,58 @@ static uint32_t prv_u32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] <<
 uint16_t tdf_variant_count(void) {
   uint8_t head[HEADER_SIZE];
   ResHandle h = resource_get_handle(RESOURCE_ID_FONTPACK);
-  if (resource_load_byte_range(h, 0, head, HEADER_SIZE) != HEADER_SIZE || memcmp(head, "NFO1", 4) != 0) {
+  if (resource_load_byte_range(h, 0, head, HEADER_SIZE) != HEADER_SIZE || memcmp(head, "NFO2", 4) != 0) {
     return 0;
   }
   return prv_u16(head + 4);
 }
 
-// Reads plane `index` from the pack and RLE-decodes it into out[0..raw_len).
-static bool prv_load_plane(ResHandle h, uint16_t index, uint8_t *out, size_t want) {
+// Reads plane `index` from the pack and LZ-decodes it into a new buffer of *len bytes.
+// See tools/fonts/build_fontpack.py for the format.
+static uint8_t *prv_load_plane(ResHandle h, uint16_t variants, uint16_t index, uint16_t *len) {
   uint8_t entry[PLANE_SIZE];
-  uint16_t variants;
-  uint8_t head[HEADER_SIZE];
-  resource_load_byte_range(h, 0, head, HEADER_SIZE);
-  variants = prv_u16(head + 4);
   size_t table = HEADER_SIZE + VARIANT_SIZE * variants + PLANE_SIZE * index;
   if (resource_load_byte_range(h, table, entry, PLANE_SIZE) != PLANE_SIZE) {
-    return false;
+    return NULL;
   }
   uint32_t offset = prv_u32(entry);
   uint16_t packed_len = prv_u16(entry + 4);
   uint16_t raw_len = prv_u16(entry + 6);
-  if (raw_len != want) {
-    return false;
-  }
   uint8_t *packed = malloc(packed_len);
-  if (!packed) {
-    return false;
+  uint8_t *out = malloc(raw_len ? raw_len : 1);
+  if (!packed || !out || resource_load_byte_range(h, offset, packed, packed_len) != packed_len) {
+    free(packed);
+    free(out);
+    return NULL;
   }
-  resource_load_byte_range(h, offset, packed, packed_len);
   size_t i = 0, o = 0;
-  while (i < packed_len && o < raw_len) {
-    uint8_t c = packed[i++];
-    if (c & 0x80) {
-      uint8_t n = c & 0x7F, v = i < packed_len ? packed[i++] : 0;
-      while (n-- && o < raw_len) out[o++] = v;
-    } else {
-      while (c-- && i < packed_len && o < raw_len) out[o++] = packed[i++];
+  while (o < raw_len && i < packed_len) {
+    uint8_t flags = packed[i++];
+    for (int bit = 0; bit < 8 && o < raw_len; bit++) {
+      if (flags & (1 << bit)) {
+        if (i + 1 >= packed_len) break;
+        uint16_t v = prv_u16(packed + i);
+        i += 2;
+        size_t dist = (v >> LZ_LEN_BITS) + 1;
+        int n = (v & ((1 << LZ_LEN_BITS) - 1)) + LZ_MIN;
+        if (dist > o) break;
+        while (n-- && o < raw_len) {
+          out[o] = out[o - dist];
+          o++;
+        }
+      } else {
+        if (i >= packed_len) break;
+        out[o++] = packed[i++];
+      }
     }
   }
   free(packed);
-  return o == raw_len;
+  if (o != raw_len) {
+    free(out);
+    return NULL;
+  }
+  *len = raw_len;
+  return out;
 }
 
 void tdf_unload(void) {
@@ -91,12 +106,13 @@ bool tdf_loaded(void) { return s_loaded; }
 bool tdf_load(uint16_t id) {
   ResHandle h = resource_get_handle(RESOURCE_ID_FONTPACK);
   uint8_t head[HEADER_SIZE];
-  if (resource_load_byte_range(h, 0, head, HEADER_SIZE) != HEADER_SIZE || memcmp(head, "NFO1", 4) != 0) {
+  if (resource_load_byte_range(h, 0, head, HEADER_SIZE) != HEADER_SIZE || memcmp(head, "NFO2", 4) != 0) {
     return false;
   }
   if (id >= prv_u16(head + 4)) {
     return false;
   }
+  uint16_t variants = prv_u16(head + 4);
   uint32_t remap_base = prv_u32(head + 8);
   uint8_t rec[VARIANT_SIZE];
   resource_load_byte_range(h, HEADER_SIZE + VARIANT_SIZE * id, rec, VARIANT_SIZE);
@@ -104,24 +120,27 @@ bool tdf_load(uint16_t id) {
   uint16_t attr_plane = prv_u16(rec + 2);
   uint16_t remap = prv_u16(rec + 4);
 
+  uint16_t chars_len = 0, attrs_len = 0;
+  uint8_t *chars = prv_load_plane(h, variants, char_plane, &chars_len);
+  uint8_t *attrs = chars ? prv_load_plane(h, variants, attr_plane, &attrs_len) : NULL;
   Glyph glyphs[10];
   uint16_t cells = 0;
   int rows = 0;
-  for (int d = 0; d < 10; d++) {
-    glyphs[d].w = rec[8 + d * 2];
-    glyphs[d].h = rec[9 + d * 2];
-    glyphs[d].offset = cells;
-    cells += glyphs[d].w * glyphs[d].h;
-    if (glyphs[d].h > rows) rows = glyphs[d].h;
+  if (attrs && chars_len >= DIMS_SIZE) {
+    for (int d = 0; d < 10; d++) {
+      glyphs[d].w = chars[d * 2];
+      glyphs[d].h = chars[d * 2 + 1];
+      glyphs[d].offset = cells;
+      cells += glyphs[d].w * glyphs[d].h;
+      if (glyphs[d].h > rows) rows = glyphs[d].h;
+    }
   }
-
-  uint8_t *chars = malloc(cells);
-  uint8_t *attrs = malloc(cells);
-  if (!chars || !attrs || !prv_load_plane(h, char_plane, chars, cells) || !prv_load_plane(h, attr_plane, attrs, cells)) {
+  if (!attrs || chars_len != DIMS_SIZE + cells || attrs_len != cells) {
     free(chars);
     free(attrs);
     return false;
   }
+  memmove(chars, chars + DIMS_SIZE, cells);
   if (remap != NO_REMAP) {
     uint8_t count;
     resource_load_byte_range(h, remap_base + remap, &count, 1);

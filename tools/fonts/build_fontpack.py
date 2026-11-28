@@ -3,11 +3,16 @@
 
 Only the digit glyphs 0-9 are kept. Variants in one font file usually share the same
 characters and differ only in colour, so:
-  * each distinct character plane and attribute plane is stored once (RLE-compressed),
+  * each distinct character plane and attribute plane is stored once (LZ-compressed),
   * a colour variant whose attributes are a pure remap of an earlier variant stores only
-    the remap pairs.
+    the remap pairs,
+  * a variant identical to one already in the pack is skipped.
+Lines in picks.txt that share a display name are merged into one family. Variant names
+must be unique because the settings page stores the name; a clash gets " 2", " 3", ...
+New fonts go at the end of picks.txt so the ids of existing variants never change.
 
-Also writes src/pkjs/fonts.js (font list for the settings page) and src/c/fontpack.h.
+Also writes src/pkjs/fonts.js (font list for the settings page, families sorted by name)
+and src/c/fontpack.h.
 
 Usage:
   python3 tools/fonts/build_fontpack.py [--fetch]
@@ -15,19 +20,19 @@ Usage:
   --fetch  download missing .TDF files into tools/fonts/tdf/ from the collection mirror.
 
 Pack layout (little endian, all offsets absolute):
-  0   'NFO1'
+  0   'NFO2'
   4   u16 variant_count
   6   u16 plane_count
   8   u32 remap_base
-  12  variant table, 28 bytes each:
+  12  variant table, 8 bytes each:
         u16 char_plane, u16 attr_plane, u16 remap_offset (0xFFFF = none, else from remap_base),
-        u8 spacing, u8 reserved, then 10 x (u8 width, u8 height) for digits 0-9
+        u8 spacing, u8 reserved
   ..  plane table, 8 bytes each: u32 offset, u16 packed_len, u16 raw_len
   ..  remap area: u8 count, count x (u8 from_attr, u8 to_attr)
-  ..  plane data. RLE: ctrl byte c; c & 0x80 -> repeat next byte (c & 0x7f) times,
-      otherwise copy the next c bytes literally.
-Cells are stored per digit, row-major, rows padded to the glyph width with spaces.
-Attribute byte = fg | (bg << 4), DOS 16-colour palette indices.
+  ..  plane data, LZ-compressed (see lz()).
+A character plane starts with 10 x (u8 width, u8 height) for digits 0-9, then the cells;
+an attribute plane is just the cells. Cells are stored per digit, row-major, rows padded
+to the glyph width with spaces. Attribute byte = fg | (bg << 4), DOS 16-colour palette.
 """
 import json
 import os
@@ -128,40 +133,96 @@ def parse_glyph(data, off, ftype):
     return [r + [(0x20, 0x00)] * (w - len(r)) for r in rows]
 
 
-def rle(b):
+LZ_LEN_BITS = 6
+LZ_MIN = 3
+LZ_WINDOW = 1 << (16 - LZ_LEN_BITS)
+LZ_MAX = (1 << LZ_LEN_BITS) - 1 + LZ_MIN
+
+
+def lz(data):
+    """LZSS with an optimal parse. A flag byte precedes each group of up to 8 tokens; bit i
+    set means token i is a match, stored as u16 ((distance - 1) << 6 | (length - 3)),
+    otherwise a literal byte. Matches may overlap the bytes they produce."""
+    n = len(data)
+    chains = {}
+    longest = [(0, 0)] * n
+    for i in range(n - LZ_MIN + 1):
+        key = data[i:i + LZ_MIN]
+        best_len = best_dist = 0
+        for j in reversed(chains.get(key, ())):
+            if i - j > LZ_WINDOW:
+                break
+            k = LZ_MIN
+            while k < LZ_MAX and i + k < n and data[j + k] == data[i + k]:
+                k += 1
+            if k > best_len:
+                best_len, best_dist = k, i - j
+                if k == LZ_MAX:
+                    break
+        longest[i] = (best_len, best_dist)
+        chains.setdefault(key, []).append(i)
+    cost = [0] * (n + 1)
+    choice = [None] * n
+    for i in range(n - 1, -1, -1):
+        c, ch = 9 + cost[i + 1], None
+        best_len, best_dist = longest[i]
+        for k in range(LZ_MIN, best_len + 1):
+            if 17 + cost[i + k] < c:
+                c, ch = 17 + cost[i + k], (best_dist, k)
+        cost[i], choice[i] = c, ch
+    tokens = []
+    i = 0
+    while i < n:
+        tokens.append(choice[i] or data[i])
+        i += choice[i][1] if choice[i] else 1
+    out = bytearray()
+    for t in range(0, len(tokens), 8):
+        flags = 0
+        body = bytearray()
+        for bit, tok in enumerate(tokens[t:t + 8]):
+            if isinstance(tok, tuple):
+                flags |= 1 << bit
+                body += struct.pack('<H', ((tok[0] - 1) << LZ_LEN_BITS) | (tok[1] - LZ_MIN))
+            else:
+                body.append(tok)
+        out.append(flags)
+        out += body
+    return bytes(out)
+
+
+def unlz(b, n):
     out = bytearray()
     i = 0
-    n = len(b)
-    while i < n:
-        j = i
-        while j < n and b[j] == b[i] and j - i < 127:
-            j += 1
-        if j - i >= 3:
-            out += bytes([0x80 | (j - i), b[i]])
-            i = j
-            continue
-        k = i
-        while k < n and k - i < 127 and not (k + 2 < n and b[k] == b[k + 1] == b[k + 2]):
-            k += 1
-        if k == i:
-            k = i + 1
-        out += bytes([k - i]) + bytes(b[i:k])
-        i = k
+    while len(out) < n:
+        flags = b[i]
+        i += 1
+        for bit in range(8):
+            if len(out) >= n:
+                break
+            if flags >> bit & 1:
+                v = b[i] | b[i + 1] << 8
+                i += 2
+                dist = (v >> LZ_LEN_BITS) + 1
+                for _ in range((v & ((1 << LZ_LEN_BITS) - 1)) + LZ_MIN):
+                    out.append(out[-dist])
+            else:
+                out.append(b[i])
+                i += 1
     return bytes(out)
 
 
 def planes_of(font):
     chars = bytearray()
     attrs = bytearray()
-    dims = []
     for d in DIGITS:
         g = font['glyphs'][d]
-        dims.append((len(g[0]), len(g)))
-        for row in g:
+        chars += bytes([len(g[0]), len(g)])
+    for d in DIGITS:
+        for row in font['glyphs'][d]:
             for ch, at in row:
                 chars.append(ch)
                 attrs.append(at)
-    return bytes(chars), bytes(attrs), dims
+    return bytes(chars), bytes(attrs)
 
 
 def main():
@@ -179,61 +240,71 @@ def main():
         return plane_index[b]
 
     remaps = bytearray()
-    variants = []        # (char_plane, attr_plane, remap_off, spacing, dims)
-    families = []
+    variants = []        # (char_plane, attr_plane, remap_off, spacing)
+    seen = {}            # (char_plane, attr_plane, remap pairs) -> variant name
+    names = set()
+    families = {}        # display name -> {'family', 'variants'}, in picks order
+    base_attrs = {}      # char plane -> attr plane bytes of the first variant using it
     for fname, family in picks:
         path = os.path.join(TDF_DIR, fname)
         if not os.path.exists(path):
             sys.exit('missing %s (run with --fetch)' % path)
         fonts = parse_tdf(open(path, 'rb').read(), fname)
-        base_attrs = {}  # char plane -> attr plane bytes of first variant using it
-        entry = {'family': family, 'file': fname, 'variants': []}
+        entry = families.setdefault(family, {'family': family, 'variants': []})
+        added = 0
         for font in fonts:
             if not all(d in font['glyphs'] for d in DIGITS):
                 continue
-            chars, attrs, dims = planes_of(font)
+            chars, attrs = planes_of(font)
             cp = add_plane(chars)
-            remap_off = 0xffff
+            pairs = None
             if chars in base_attrs:
-                base = base_attrs[chars]
                 m = {}
-                ok = True
-                for a, b in zip(base, attrs):
-                    if m.setdefault(a, b) != b:
-                        ok = False
-                        break
-                if ok:
-                    pairs = [(a, b) for a, b in sorted(m.items()) if a != b]
-                    remap_off = len(remaps)
-                    remaps.append(len(pairs))
-                    for a, b in pairs:
-                        remaps += bytes([a, b])
+                base = base_attrs[chars]
+                if all(m.setdefault(a, b) == b for a, b in zip(base, attrs)):
+                    pairs = tuple((a, b) for a, b in sorted(m.items()) if a != b)
                     ap = add_plane(base)
                 else:
                     ap = add_plane(attrs)
             else:
                 base_attrs[chars] = attrs
                 ap = add_plane(attrs)
-            vid = len(variants)
-            variants.append((cp, ap, remap_off, font['spacing'], dims))
-            entry['variants'].append({'name': font['name'], 'id': vid})
-        if entry['variants']:
-            families.append(entry)
-        else:
-            print('warning: %s has no digits, skipped' % fname)
+            key = (cp, ap, pairs or ())
+            if key in seen:
+                print('skip %s %r: same as %r' % (fname, font['name'], seen[key]))
+                continue
+            name = font['name']
+            n = 2
+            while name in names:
+                name = '%s %d' % (font['name'], n)
+                n += 1
+            names.add(name)
+            seen[key] = name
+            remap_off = 0xffff
+            if pairs:
+                remap_off = len(remaps)
+                remaps.append(len(pairs))
+                for a, b in pairs:
+                    remaps += bytes([a, b])
+            variants.append((cp, ap, remap_off, font['spacing']))
+            entry['variants'].append({'name': name, 'id': len(variants) - 1})
+            added += 1
+        if not added:
+            print('warning: %s adds no variants' % fname)
+    families = [f for f in families.values() if f['variants']]
 
-    packed = [rle(p) for p in planes]
+    packed = [lz(p) for p in planes]
+    for p, raw in zip(packed, planes):
+        assert unlz(p, len(raw)) == raw
     header = 12
     vt = header
-    pt = vt + 28 * len(variants)
+    pt = vt + 8 * len(variants)
     remap_base = pt + 8 * len(planes)
     data_off = remap_base + len(remaps)
-    out = bytearray(b'NFO1')
+    out = bytearray(b'NFO2')
     out += struct.pack('<HHI', len(variants), len(planes), remap_base)
-    for cp, ap, ro, sp, dims in variants:
+    for cp, ap, ro, sp in variants:
         out += struct.pack('<HHHBB', cp, ap, ro, sp, 0)
-        for w, h in dims:
-            out += bytes([w, h])
     o = data_off
     for p, raw in zip(packed, planes):
         out += struct.pack('<IHH', o, len(p), len(raw))
@@ -251,7 +322,7 @@ def main():
                 default_id = v['id']
     js = ('// Generated by tools/fonts/build_fontpack.py. Do not edit by hand.\n'
           'module.exports = {\n  defaultId: %d,\n  families: %s\n};\n'
-          % (default_id, json.dumps([{'family': f['family'], 'variants': f['variants']} for f in families])))
+          % (default_id, json.dumps(sorted(families, key=lambda f: f['family'].lower()))))
     open(OUT_JS, 'w', encoding='utf-8').write(js)
     open(OUT_H, 'w', encoding='utf-8').write(
         '// Generated by tools/fonts/build_fontpack.py. Do not edit by hand.\n#pragma once\n'

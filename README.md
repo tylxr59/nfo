@@ -24,14 +24,14 @@
 
 ---
 
-The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. Day and date, battery and weather run up the left edge like the spine of a book, leaving the rest of the screen to the time. The default font is CloudCity, and 43 more ANSI fonts are bundled, each in its original colour variants.
+The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. Day and date, battery and weather run up the left edge like the spine of a book, leaving the rest of the screen to the time. The default font is CloudCity, and 243 more ANSI fonts are bundled, each in its original colour variants.
 
 <p align="center">
   <a href="https://tylxr59.github.io/nfo/"><img src="assets/gallery-preview.png" alt="nfo at 08:32 in eight of its fonts: CloudCity, Hawk, DeathRow, Font 37 Drip, Party, GroundZero, Bong and Greed" width="880"></a>
 </p>
 
 <p align="center">
-  <b>🎨 <a href="https://tylxr59.github.io/nfo/">Browse all 190 fonts in the font gallery</a></b><br>
+  <b>🎨 <a href="https://tylxr59.github.io/nfo/">Browse all 244 fonts in the font gallery</a></b><br>
   <sub>Every font drawn exactly as the watch draws it. Type any time, flip monospace, click a font to copy its name.</sub>
 </p>
 
@@ -43,7 +43,7 @@ The hours and minutes sit stacked on the right in a big block-art logo font, lik
 | Feature                 | What it does                                                                        |
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | 🔤 **ANSI fonts**       | Draws HH over MM from the original glyph data, in the DOS 16-colour palette.        |
-| 🎨 **190 variants**     | Bundles 44 fonts in all their colour variants, picked from the settings page.       |
+| 🎨 **1,021 variants**   | Bundles 244 fonts in all their colour variants, picked from the settings page.      |
 | 📊 **Side strip**       | Shows day, date, battery and temperature as vertical text up the left edge.         |
 | 🕗 **12/24 hour**       | Follows the watch's clock setting, or forces either one, with an optional leading zero. |
 
@@ -84,14 +84,14 @@ npm run build          # build/nfo.pbw
 npm run install:emery  # run in the emery emulator
 ```
 
-The bundled fonts are listed in [`tools/fonts/picks.txt`](tools/fonts/picks.txt), one `FILE.TDF  Display Name` per line. Prefix a line with `-` to drop a font. To rebuild the pack after changing the list:
+The bundled fonts are listed in [`tools/fonts/picks.txt`](tools/fonts/picks.txt), one `FILE.TDF  Display Name` per line. Lines with the same display name are merged into one family. Prefix a line with `-` to drop a font. Add new fonts at the end of the list: the watch saves the chosen font by its position, so inserting one earlier would change other people's font. To rebuild the pack after changing the list:
 
 ```sh
 npm run fonts   # downloads missing .TDF files, writes resources/fonts/fontpack.bin,
                 # src/pkjs/fonts.js and src/c/fontpack.h
 ```
 
-The pack keeps only the digit glyphs. Colour variants that share their characters are stored once, with a colour remap for each variant. `tools/fonts/build_textfonts.py` regenerates the small CP437 bitmap fonts used for the side strip; it needs the Linux `kbd` console fonts.
+The pack keeps only the digit glyphs. Colour variants that share their characters are stored once, with a colour remap for each variant, and everything is LZ-compressed. The build prints the resource total; the Pebble Appstore allows 256 KB. `tools/fonts/build_textfonts.py` regenerates the small CP437 bitmap fonts used for the side strip; it needs the Linux `kbd` console fonts.
 
 Project layout:
 

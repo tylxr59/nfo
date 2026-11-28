@@ -17,14 +17,14 @@ DEATHROW.TDF   DeathRow
 DESCENTX.TDF   Descent 1
 DUSTNBNX.TDF   DustNBones
 EVILX.TDF      Evil
-EXILANSA.TDF   ExillianSAlt
+EXILANSA.TDF   Exillian
 FALCONSX.TDF   Falcons
 FINAL.TDF      Final
 FONT18.TDF     Font 18
 FONT26X.TDF    Font 26
 FONT28X.TDF    Font 28
 FONT30.TDF     Font 30
-FONT37.TDF     Font 37DripB
+FONT37.TDF     Font 37 Drip
 FONT40X.TDF    Font 40
 FONT43X.TDF    Font 43
 FONT59X.TDF    Font 59
@@ -45,3 +45,237 @@ PARTYX.TDF     Party
 PULSEX.TDF     Pulse
 SHELZNSH.TDF   Shellzone Sh
 -ATOMX.TDF     Atom
+# Added after 0.2.1. New fonts go at the end so saved font ids stay the same.
+ACHERONX.TDF   AcheronE
+AFTRHOUX.TDF   AfterHours
+ANNIVERX.TDF   Anniversary
+ANSILTR5.TDF   Ansiltr5
+ASYLUMX.TDF    Asylum 3D
+BANSHEE.TDF    Banshee
+BASIC.TDF      Basic
+BLACKSUX.TDF   BlackSuns
+BLUEESCX.TDF   BlueEscape
+BOARDX.TDF     Board
+BREACHX.TDF    Breach
+BREAKX.TDF     Break
+BRICKX.TDF     BrickFnt
+CARTELX.TDF    Cartel
+CASINOX.TDF    Casino
+CHANNELX.TDF   Channel
+CHAZERGX.TDF   ChannelZero G
+CIRCUTSX.TDF   Circuits
+CLOSEDX.TDF    Closed
+CNERIP.TDF     CNE Rip
+CODERX.TDF     Coder
+COLONY.TDF     Colony
+COLOR.TDF      Color Rounded
+COLOSALL.TDF   Colossal
+CONSOLEX.TDF   Consoles
+COURIERX.TDF   Courier
+CREEPX.TDF     Creep
+CREST.TDF      Crest
+CRESTCLX.TDF   Crest
+CRIMSON.TDF    Crimson
+CYANIDX.TDF    Cyanid
+CYBERNX.TDF    Cybernary
+DAMAGEX.TDF    Damage
+DARRELL.TDF    Darrell
+DARRELLX.TDF   Darrell
+DEMONCLX.TDF   DemonicLand
+DESTNY2X.TDF   Destiny2
+DEVELOPX.TDF   Develop
+DIGITALX.TDF   DIGITAL
+DIMENTOX.TDF   Dimension X
+DOSREBEL.TDF   Dosrebel
+DRKREALM.TDF   DarkRealm
+DUNGEON2.TDF   Dungeon2
+DUNGEONX.TDF   Dungeon 1
+ELUSIVEX.TDF   Elusive
+EMSX.TDF       EMS
+ETERNALX.TDF   Eternal
+ETHERX.TDF     Ether
+EXILIANS.TDF   Exillian
+EXILE.TDF      Exile
+FANTASYX.TDF   Fantasy
+FB-REDSD.TDF   FB Red
+FILEX.TDF      File
+FISHBOWL.TDF   Fishbowl
+FONT22X.TDF    Font 22
+FONT26OX.TDF   Font 26O
+FONT2X.TDF     Font 2
+FONT35.TDF     Font 35
+FONT37R.TDF    Font 37 Drip
+FONT42X.TDF    Font 42
+FONT44X.TDF    Font 44
+FONT48.TDF     Font 48
+FONT74.TDF     Font 74
+FONT77.TDF     Font 77
+FONT78X.TDF    Font 78
+FONT79X.TDF    Font 79
+FONT82.TDF     Font 82
+FONT84X.TDF    Font 84
+FORGOTEX.TDF   Forgotten
+FREAK112.TDF   Freak 11
+FTH.TDF        FTH
+GENOCIDE.TDF   Genocide
+GLAREX.TDF     Glare
+GRAPHICX.TDF   Graphics
+GRNSHTX.TDF    Green Shit
+GUILD.TDF      Guild
+HARDWRDX.TDF   HardWired Shadow
+HELLHOLE.TDF   HellHole
+HELLPAY.TDF    HellPay
+HEMISPHX.TDF   Hemispheres
+HOUSEX.TDF     House
+HUNTERX.TDF    Hunter
+HWPLATED.TDF   HardWired Plated
+HYDROGEN.TDF   Hydrogen
+IMAGESX.TDF    Images
+INERTIAX.TDF   Inertia
+INFINITE.TDF   Infinite
+INOCENCX.TDF   Innocence
+INSANEX.TDF    Insane
+INSANITY.TDF   Insanity
+INVASISX.TDF   Invasions
+KISSMYX.TDF    Kiss My
+LAUGHTEX.TDF   Laughter
+LIQUID2.TDF    Liquid 2
+LSTSOULS.TDF   LostSouls
+LUCIDSRT.TDF   Lucid Short
+LUCRETIX.TDF   Lucretia
+MADMAN.TDF     Madman
+MADMAN2.TDF    Madman
+MAGNUMX.TDF    Magnum
+MAJICX.TDF     MaJiC
+MAXIMUMX.TDF   Maximum
+MECHANIC.TDF   Mechanical
+MERCURYX.TDF   Mercury 1
+MERCURY2.TDF   Mercury Outline
+MERCUY3X.TDF   Mercury En
+MINDBNCX.TDF   Mindbenders
+MINDSTAX.TDF   MindStar
+MORLDECX.TDF   Moral Decay
+MYSTBYE.TDF    MysteryBye
+MYSTERYX.TDF   Mystery
+NEON.TDF       Neon
+NEWSLETX.TDF   Newsletter
+NGTHSHDX.TDF   NightShade
+NIGTMGRX.TDF   Nightmare
+NODESPYX.TDF   NodeSpy
+NOX.TDF        Nox
+NUKLEARX.TDF   Nuclear
+OBLIVION.TDF   Oblivion
+OBSESSS.TDF    Obsession
+ODB.TDF        Odb
+ONKELZX.TDF    Onkelz
+OUTPOST2.TDF   Outpost 2
+PANDEMON.TDF   Pandemonium
+PARAMNTX.TDF   Paramount
+PARIDOXX.TDF   Paridox
+PCBOARD.TDF    PCBoard
+PHARCYDX.TDF   Pharcyde
+PHONX.TDF      Phon
+PINACLEX.TDF   Pinnacle
+PITSX.TDF      Pits
+PITTYX.TDF     Pitty
+POLICEX.TDF    Police
+RAGNARKX.TDF   Ragnarok
+RAPIDCOL.TDF   Rapid Colour
+REALITYX.TDF   Reality
+RESISTA2.TDF   Resistance 2
+ROMANNSL.TDF   Roman New Skool
+ROYFNT1.TDF    RoySAC.com 1
+ROYFOUR2.TDF   RoyFour
+ROYSAC2C.TDF   RoySAC.com 2
+ROZZYX.TDF     Rozzy
+SABOTAGC.TDF   Sabotage Colour
+SABOTAGE.TDF   Sabotage
+SAC.TDF        SAC
+SALVATNX.TDF   Salvation
+SANITARX.TDF   Sanitarium
+SANKTRYX.TDF   Sanktuary
+SAVAGEX.TDF    Savage
+SENSEX.TDF     Sense
+SHADLNDX.TDF   Shadowland
+SHADWLSX.TDF   Shadowlands
+SHADWSX.TDF    Shadows
+SHALLOWX.TDF   Shallow
+SHEAVEN.TDF    South Heaven
+SHSYSTEM.TDF   ShadowSystem
+SILICSHT.TDF   Silicon Short
+SLOUP.TDF      Sloup
+SOCIETYX.TDF   Society
+SPACELNX.TDF   Space Link
+SPASTC4X.TDF   Spastic Com
+STAR2X.TDF     Star Fleet
+STATS.TDF      Stats
+STEELX.TDF     Steel
+STRIPESX.TDF   StripesLrg
+STRIPSSX.TDF   StripesSm
+STUPIDX.TDF    Stupid
+SUCCO2X.TDF    SuccoT
+SUCKER.TDF     Sucker
+SUICIDAX.TDF   Suicidal
+SUNRISE.TDF    Sunrise
+SUPER.TDF      Super
+SUPREM2X.TDF   Supreme
+SYNDICAT.TDF   Syndicate
+SYNRDSRX.TDF   Synergy
+SYNRGISX.TDF   Synergies
+TALENT.TDF     Talent
+TCAX.TDF       TCA
+TEAPOTX.TDF    Teapot
+TECH.TDF       Tech
+THIVSMLX.TDF   Thieves
+TICCOL.TDF     TIC Color
+TOASTERX.TDF   Toaster
+TOWER2.TDF     Tower2
+TOWNX.TDF      Town
+TRANQILX.TDF   Tranqilizer
+TRIBESX.TDF    Tribes
+TUCX.TDF       TUC
+TUSSE.TDF      Tusse
+UNCHAINX.TDF   Unchained
+UNDRGDSX.TDF   Undergrounds
+UNKNOWNX.TDF   Unknown
+UNOX.TDF       Uno
+UNREAL.TDF     Unreal
+UNSANEX.TDF    Unsane
+USERSTSX.TDF   UserStats
+UTOPANX.TDF    Utopian
+VASNIAKX.TDF   Vasniak
+VENGANCX.TDF   Vengeance
+VOIDX.TDF      Void
+WATCHDGX.TDF   Watchdog
+WELLFARE.TDF   Wellfare
+YAZOOX.TDF     Yazoo
+ZETRAX.TDF     Zetra
+ZOOKX.TDF      Zook
+# Left out after a look at watch size. Remove the "-" to bundle one anyway.
+-ARMAGDNX.TDF   Armageddon          # digits hard to tell apart
+-BLOODLG.TDF    Blood-Large         # letter-art digits, unreadable
+-BLOODLGC.TDF   Blood Colour        # letter-art digits, unreadable
+-CHAOSENX.TDF   ChaosEng            # digits hard to tell apart
+-CRAZEDX.TDF    Crazed              # digits hard to tell apart
+-DARKERS2.TDF   Darkers 2           # digits hard to tell apart
+-DRKERS2X.TDF   Darkers 2           # digits hard to tell apart
+-EBERUSX.TDF    Eberus              # digits hard to tell apart
+-ELEUTHIX.TDF   Eleutheria          # digits hard to tell apart
+-ENERGYX.TDF    Energy              # digits hard to tell apart
+-FONT17.TDF     Font 17             # digits hard to tell apart
+-FONT29X.TDF    Font29              # digits hard to tell apart
+-HGSIERAX.TDF   HgSierraT           # thin outline, tiny on the watch
+-HOSTESS.TDF    Hostess             # digits hard to tell apart
+-ILLUSION.TDF   Illusion            # digits hard to tell apart
+-INVASION.TDF   Invasion            # digits hard to tell apart
+-LIQUID.TDF     Liquid              # mirrored digits
+-NUKEX.TDF      Nuke                # digits hard to tell apart
+-PHIBER2.TDF    Phiber2             # digits hard to tell apart
+-REBELART.TDF   RebelArt            # digits hard to tell apart
+-REBELION.TDF   Rebellion           # digits hard to tell apart
+-RESISTAX.TDF   Resistance 3        # digits hard to tell apart
+-SCD-L2X.TDF    SCD-Lines           # thin outline, tiny on the watch
+-SPASTIC1.TDF   Spastic1            # digits hard to tell apart
+-TWOYEARS.TDF   TwoYears            # digits hard to tell apart
+-UNION.TDF      Union               # digits hard to tell apart
+-WICKED.TDF     Wicked              # digits hard to tell apart
