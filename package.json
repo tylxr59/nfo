@@ -1,6 +1,6 @@
 {
   "name": "nfo",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "author": "tylxr",
   "description": "A Pebble Time 2 watchface in the style of warez-scene .nfo files, with the time set in TheDraw ANSI fonts.",
@@ -8,6 +8,7 @@
     "build": "pebble build",
     "clean": "pebble clean",
     "site": "node tools/build-site.js",
+    "screenshots": "node tools/build-screenshots.js",
     "fonts": "python3 tools/fonts/build_fontpack.py --fetch",
     "install:emery": "pebble install --emulator emery --vnc",
     "release:notes": "node tools/extract-release-notes.js"
@@ -38,7 +39,7 @@
       "WeatherEnabled",
       "Temp",
       "WeatherReq",
-      "Monospace"
+      "DigitSpacing"
     ],
     "resources": {
       "media": [

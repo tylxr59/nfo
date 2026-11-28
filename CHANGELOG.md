@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Centred the time on the pixels each font actually draws, so fonts with blank rows or columns, or digits shorter than the rest, no longer sit high or to one side.
+- Replaced the monospaced digits toggle with a digit spacing setting: Proportional, Monospaced (the time never moves) and Monospaced, centred. If you had monospaced digits on, you keep Monospaced.
+
 ## 0.3.2
 
 - Restored internet access to tylxr59.github.io. The Pebble app needs it for the font gallery link on the settings page, which stopped loading in 0.3.1.
