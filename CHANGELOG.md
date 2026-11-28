@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Restored internet access to tylxr59.github.io. The Pebble app needs it for the font gallery link on the settings page, which stopped loading in 0.3.1.
+
 ## 0.3.1
 
 - Dropped internet access to tylxr59.github.io. nfo now only connects to Open-Meteo, for weather.
