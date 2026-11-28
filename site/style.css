@@ -49,10 +49,10 @@ h1 { margin: 0; color: var(--bright); font-size: 28px; letter-spacing: 0.04em; }
   border-bottom: 1px dotted var(--line);
 }
 .field { display: flex; gap: 8px; align-items: center; }
-.field span, .check span { color: var(--dim); }
+.field span { color: var(--dim); }
 .grow { flex: 1 1 200px; }
 .grow input { width: 100%; }
-input[type="text"], input[type="search"], button {
+input[type="text"], input[type="search"], select, button {
   font: inherit;
   color: var(--bright);
   background: var(--panel);
@@ -63,9 +63,7 @@ input[type="text"], input[type="search"], button {
 #time { width: 7ch; text-align: center; }
 #time[aria-invalid="true"] { border-color: #ff5555; }
 button { cursor: pointer; }
-button:hover, input:focus-visible, button:focus-visible { border-color: var(--accent); outline: none; }
-.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+button:hover, input:focus-visible, select:focus-visible, button:focus-visible { border-color: var(--accent); outline: none; }
 .hint { color: var(--dim); font-size: 13px; flex-basis: 100%; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 8px 16px 32px; }

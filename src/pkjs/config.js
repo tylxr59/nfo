@@ -63,11 +63,17 @@ module.exports = [
         defaultValue: true
       },
       {
-        type: 'toggle',
-        messageKey: 'Monospace',
-        label: 'Monospaced digits',
-        description: 'Give every digit the same width so the time stays put as it changes.',
-        defaultValue: false
+        type: 'radiogroup',
+        messageKey: 'DigitSpacing',
+        label: 'Digit spacing',
+        description: 'Monospaced gives every digit the width of the widest one, so the time never moves. ' +
+          'Monospaced, centred keeps that spacing but recentres the time, so it shifts a little when a narrow digit like 1 comes or goes.',
+        defaultValue: '0',
+        options: [
+          { label: 'Proportional', value: '0' },
+          { label: 'Monospaced', value: '1' },
+          { label: 'Monospaced, centred', value: '2' }
+        ]
       }
     ]
   },

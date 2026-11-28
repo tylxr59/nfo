@@ -25,9 +25,13 @@
       <input id="time" type="text" inputmode="numeric" value="08:32" maxlength="5" spellcheck="false" aria-describedby="time-hint">
     </label>
     <button type="button" id="now">Now</button>
-    <label class="check">
-      <input id="mono" type="checkbox">
-      <span>Monospaced digits</span>
+    <label class="field">
+      <span>Spacing</span>
+      <select id="spacing">
+        <option value="0">Proportional</option>
+        <option value="1">Monospaced</option>
+        <option value="2">Monospaced, centred</option>
+      </select>
     </label>
     <label class="field grow">
       <span>Find</span>

@@ -15,7 +15,7 @@
   var f8 = bytes(data.f8);
   var fonts = data.fonts;
 
-  var state = { hh: '08', mm: '32', mono: false };
+  var state = { hh: '08', mm: '32', spacing: 0 };
   var stats = R.statsFor(new Date(), '87%', '7\xf8C');
   var cache = {};       // id -> decoded variant
   var cards = [];       // { el, canvas, id, name, family, drawn }
@@ -29,15 +29,15 @@
       card.canvas.width = R.W;
       card.canvas.height = R.H;
     }
-    var px = R.renderFace(variant(card.id), vga, f8, { hh: state.hh, mm: state.mm, mono: state.mono, stats: stats });
+    var px = R.renderFace(variant(card.id), vga, f8, { hh: state.hh, mm: state.mm, spacing: state.spacing, stats: stats });
     var ctx = card.canvas.getContext('2d');
     ctx.putImageData(new ImageData(px, R.W, R.H), 0, 0);
     card.drawn = key();
   }
 
-  function key() { return state.hh + ':' + state.mm + (state.mono ? 'm' : ''); }
+  function key() { return state.hh + ':' + state.mm + '/' + state.spacing; }
 
-  // Only draw cards near the viewport; redraw them when the time or monospace changes.
+  // Only draw cards near the viewport; redraw them when the time or digit spacing changes.
   var visible = new Set();
   var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
@@ -128,7 +128,7 @@
   // ------------------------------------------------------------ controls
 
   var timeInput = document.getElementById('time');
-  var monoInput = document.getElementById('mono');
+  var spacingInput = document.getElementById('spacing');
   var queryInput = document.getElementById('query');
 
   function parseTime(s) {
@@ -156,8 +156,8 @@
     redraw();
   });
 
-  monoInput.addEventListener('change', function () {
-    state.mono = monoInput.checked;
+  spacingInput.addEventListener('change', function () {
+    state.spacing = +spacingInput.value;
     redraw();
   });
 

@@ -32,7 +32,7 @@ The hours and minutes sit stacked on the right in a big block-art logo font, lik
 
 <p align="center">
   <b>🎨 <a href="https://tylxr59.github.io/nfo/">Browse all 244 fonts in the font gallery</a></b><br>
-  <sub>Every font drawn exactly as the watch draws it. Type any time, flip monospace, click a font to copy its name.</sub>
+  <sub>Every font drawn exactly as the watch draws it. Type any time, change the digit spacing, click a font to copy its name.</sub>
 </p>
 
 > [!NOTE]
@@ -64,7 +64,10 @@ Open the watchface settings in the Pebble app:
 - **Font**: pick a font and colour variant. Fonts are grouped by family. Browse them all in the [font gallery](https://tylxr59.github.io/nfo/), which draws each one exactly as the watch does, at any time you type in.
 - **Clock**: follow the watch setting, or force 12 or 24 hour.
 - **Leading zero on the hour**: show `08` or `8`.
-- **Monospaced digits**: give every digit the width of the font's widest digit, so the time doesn't shift as it changes. Off by default.
+- **Digit spacing**: how the digits share the space.
+  - **Proportional** (default): each digit keeps its own width and the time is centred, so it shifts as the digits change.
+  - **Monospaced**: every digit takes the width of the font's widest digit, so the time never moves.
+  - **Monospaced, centred**: the same spacing, recentred on the digits shown, so it shifts a little when a narrow digit like `1` comes or goes.
 - **Weather** and **Temperature**: turn weather on or off and choose Celsius or Fahrenheit.
 
 Weather refreshes every 30 minutes and shows `--` if it is off or more than three hours old. Battery shows a `+` while charging.
@@ -90,6 +93,8 @@ The bundled fonts are listed in [`tools/fonts/picks.txt`](tools/fonts/picks.txt)
 npm run fonts   # downloads missing .TDF files, writes resources/fonts/fontpack.bin,
                 # src/pkjs/fonts.js and src/c/fontpack.h
 ```
+
+`npm run screenshots` redraws `assets/screenshot.png` and `assets/gallery-preview.png` with the gallery's renderer; run it after changing how the time is drawn.
 
 The pack keeps only the digit glyphs. Colour variants that share their characters are stored once, with a colour remap for each variant, and everything is LZ-compressed. The build prints the resource total; the Pebble Appstore allows 256 KB. `tools/fonts/build_textfonts.py` regenerates the small CP437 bitmap fonts used for the side strip; it needs the Linux `kbd` console fonts.
 

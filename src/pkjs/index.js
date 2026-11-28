@@ -34,12 +34,22 @@ function int(v, fallback) {
   return isNaN(n) ? fallback : n;
 }
 
+// Up to 0.3.2, digit spacing was a 'Monospace' toggle; carry it over so the settings page
+// shows the right choice.
+function migrateSettings() {
+  var s = loadSettings();
+  if (s.DigitSpacing !== undefined || s.Monospace === undefined) return;
+  s.DigitSpacing = bool(s.Monospace, false) ? '1' : '0';
+  delete s.Monospace;
+  localStorage.setItem('clay-settings', JSON.stringify(s));
+}
+
 function settingsMessage(s) {
   return {
     FontId: fontIdFor(s.FontName),
     ClockMode: int(s.ClockMode, 0),
     LeadingZero: bool(s.LeadingZero, true) ? 1 : 0,
-    Monospace: bool(s.Monospace, false) ? 1 : 0,
+    DigitSpacing: int(s.DigitSpacing, 0),
     TempUnit: int(s.TempUnit, 0),
     WeatherEnabled: bool(s.WeatherEnabled, true) ? 1 : 0
   };
@@ -97,6 +107,7 @@ function fetchWeather() {
 }
 
 Pebble.addEventListener('ready', function() {
+  migrateSettings();
   send(settingsMessage(loadSettings()), 'settings');
   setTimeout(fetchWeather, 1500);
 });
@@ -109,6 +120,7 @@ Pebble.addEventListener('appmessage', function(e) {
 });
 
 Pebble.addEventListener('showConfiguration', function() {
+  migrateSettings();
   Pebble.openURL(clay.generateUrl());
 });
 

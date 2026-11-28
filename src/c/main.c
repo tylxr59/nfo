@@ -26,14 +26,15 @@ enum {
   PERSIST_TAG,  // retired (tag line removed in 0.2.0); kept so later keys keep their numbers
   PERSIST_TEMP,
   PERSIST_TEMP_TIME,
-  PERSIST_MONO,
+  PERSIST_MONO,     // retired after 0.3.2 (a bool); read once to migrate to PERSIST_SPACING
+  PERSIST_SPACING,
 };
 
 typedef struct {
   uint16_t font_id;
   uint8_t clock_mode;    // 0 follow watch, 1 12h, 2 24h
   bool leading_zero;
-  bool mono;             // monospaced digits
+  uint8_t spacing;       // TdfSpacing
   uint8_t temp_unit;     // 0 C, 1 F (conversion is done on the phone)
   bool weather;
 } Config;
@@ -55,7 +56,12 @@ static void prv_load_config(void) {
   s_cfg.font_id = persist_exists(PERSIST_FONT) ? persist_read_int(PERSIST_FONT) : DEFAULT_FONT_ID;
   s_cfg.clock_mode = persist_exists(PERSIST_CLOCK) ? persist_read_int(PERSIST_CLOCK) : 0;
   s_cfg.leading_zero = persist_exists(PERSIST_LEADING_ZERO) ? persist_read_bool(PERSIST_LEADING_ZERO) : true;
-  s_cfg.mono = persist_exists(PERSIST_MONO) ? persist_read_bool(PERSIST_MONO) : false;
+  if (persist_exists(PERSIST_SPACING)) {
+    s_cfg.spacing = persist_read_int(PERSIST_SPACING);
+  } else {
+    s_cfg.spacing = persist_exists(PERSIST_MONO) && persist_read_bool(PERSIST_MONO) ? TDF_MONO : TDF_PROPORTIONAL;
+  }
+  if (s_cfg.spacing > TDF_MONO_CENTRED) s_cfg.spacing = TDF_PROPORTIONAL;
   s_cfg.temp_unit = persist_exists(PERSIST_TEMP_UNIT) ? persist_read_int(PERSIST_TEMP_UNIT) : 0;
   s_cfg.weather = persist_exists(PERSIST_WEATHER) ? persist_read_bool(PERSIST_WEATHER) : true;
   if (persist_exists(PERSIST_TEMP_TIME)) {
@@ -68,7 +74,7 @@ static void prv_apply_font(void) {
   if (!tdf_load(s_cfg.font_id) && !tdf_loaded() && !tdf_load(DEFAULT_FONT_ID)) {
     tdf_load(0);
   }
-  tdf_set_mono(s_cfg.mono);
+  tdf_set_spacing(s_cfg.spacing);
   int half = (TIME_Y1 - TIME_Y0) / 2;
   tdf_fit(TIME_X1 - TIME_X0, half - 2, &s_cw, &s_ch);
 }
@@ -83,11 +89,7 @@ static void prv_upper(char *s) {
 
 static void prv_draw_field(const char *digits, int top) {
   int half = (TIME_Y1 - TIME_Y0) / 2;
-  int w = tdf_width(digits, s_cw);
-  int h = tdf_rows() * s_ch;
-  int x = TIME_X0 + (TIME_X1 - TIME_X0 - w) / 2;
-  int y = top + (half - h) / 2;
-  tdf_draw(x, y, digits, s_cw, s_ch);
+  tdf_draw_centered(TIME_X0, top, TIME_X1 - TIME_X0, half, digits, s_cw, s_ch);
 }
 
 typedef struct {
@@ -228,11 +230,12 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
     s_cfg.leading_zero = t->value->int32 != 0;
     persist_write_bool(PERSIST_LEADING_ZERO, s_cfg.leading_zero);
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_Monospace))) {
-    bool mono = t->value->int32 != 0;
-    if (mono != s_cfg.mono) {
-      s_cfg.mono = mono;
-      persist_write_bool(PERSIST_MONO, mono);
+  if ((t = dict_find(iter, MESSAGE_KEY_DigitSpacing))) {
+    uint8_t spacing = t->value->int32;
+    if (spacing > TDF_MONO_CENTRED) spacing = TDF_PROPORTIONAL;
+    if (spacing != s_cfg.spacing) {
+      s_cfg.spacing = spacing;
+      persist_write_int(PERSIST_SPACING, spacing);
       prv_apply_font();
     }
   }

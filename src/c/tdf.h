@@ -8,12 +8,17 @@ bool tdf_load(uint16_t variant_id);   // replaces the loaded variant; false on b
 void tdf_unload(void);
 bool tdf_loaded(void);
 
-// Monospaced: every digit takes the width of the widest digit, centred in that slot.
-void tdf_set_mono(bool mono);
+typedef enum {
+  TDF_PROPORTIONAL,  // digits keep their own widths; each field is centred on the pixels it lights
+  TDF_MONO,          // every digit takes the widest digit's slot; fields never move
+  TDF_MONO_CENTRED,  // monospaced slots, but each field is centred on the pixels it lights
+} TdfSpacing;
+void tdf_set_spacing(TdfSpacing spacing);
 
 int tdf_rows(void);                   // tallest digit, in character rows
 // Largest cell size (cw x ch) at which any two-digit field fits max_w x max_h.
 void tdf_fit(int max_w, int max_h, int *cw, int *ch);
-int tdf_width(const char *digits, int cw);
-// Draws a string of digits '0'-'9' with no gap between glyphs.
-void tdf_draw(int x, int y, const char *digits, int cw, int ch);
+// Draws a string of digits '0'-'9' with no gap between glyphs (or in monospaced slots), centred
+// in the w x h box at (x, y): on the pixels it lights, or, for TDF_MONO, on the pixels any
+// digits could light, so the time stays put.
+void tdf_draw_centered(int x, int y, int w, int h, const char *digits, int cw, int ch);

@@ -106,6 +106,9 @@
     return m;
   }
 
+  // Digit spacing, as on the watch (TdfSpacing in src/c/tdf.h).
+  var PROPORTIONAL = 0, MONO = 1, MONO_CENTRED = 2;
+
   function slot(font, d, mono) { return mono ? maxWidth(font, 0, 9) : font.glyphs[d].w; }
 
   function fit(font, maxW, maxH, mono) {
@@ -149,12 +152,6 @@
     }
   }
 
-  function digitsWidth(font, digits, cw, mono) {
-    var w = 0;
-    for (var i = 0; i < digits.length; i++) w += slot(font, +digits[i], mono) * cw;
-    return w;
-  }
-
   function drawDigits(fr, font, x, y, digits, cw, ch, mono) {
     for (var i = 0; i < digits.length; i++) {
       var d = +digits[i], g = font.glyphs[d];
@@ -170,11 +167,34 @@
     }
   }
 
-  function drawField(fr, font, digits, top, size, mono) {
-    var half = idiv(TIME_Y1 - TIME_Y0, 2);
-    var w = digitsWidth(font, digits, size.cw, mono);
-    var x = TIME_X0 + idiv(TIME_X1 - TIME_X0 - w, 2);
-    var y = top + idiv(half - font.rows * size.ch, 2);
+  function inkBox(fr, font, list, cw, ch, mono) {
+    var ink = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    var probe = {
+      vga: fr.vga,
+      set: function (x, y) {
+        if (x < ink.x0) ink.x0 = x;
+        if (x > ink.x1) ink.x1 = x;
+        if (y < ink.y0) ink.y0 = y;
+        if (y > ink.y1) ink.y1 = y;
+      }
+    };
+    list.forEach(function (digits) { drawDigits(probe, font, 0, 0, digits, cw, ch, mono); });
+    return ink;
+  }
+
+  // Centres a field in its half: on the pixels it lights, or, for MONO, on the pixels any two
+  // digits could light, so the time never moves.
+  function drawField(fr, font, digits, top, size, spacing) {
+    var half = idiv(TIME_Y1 - TIME_Y0, 2), mono = spacing !== PROPORTIONAL, ink;
+    if (spacing === MONO) {
+      ink = inkBox(fr, font, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], size.cw, size.ch, true);
+      ink.x1 += maxWidth(font, 0, 9) * size.cw;
+    } else {
+      ink = inkBox(fr, font, [digits], size.cw, size.ch, mono);
+    }
+    if (ink.x1 < ink.x0) return;
+    var x = TIME_X0 + idiv(TIME_X1 - TIME_X0 - (ink.x1 - ink.x0 + 1), 2) - ink.x0;
+    var y = top + idiv(half - (ink.y1 - ink.y0 + 1), 2) - ink.y0;
     drawDigits(fr, font, x, y, digits, size.cw, size.ch, mono);
   }
 
@@ -215,15 +235,16 @@
     });
   }
 
-  // Renders one watch face. opts: { hh: '08', mm: '32', mono: false, stats: {...} }
+  // Renders one watch face. opts: { hh: '08', mm: '32', spacing: 0, stats: {...} }
   // Returns RGBA pixels, 200 x 228.
   function renderFace(font, vga, f8, opts) {
     var fr = new Frame(vga, f8);
     fr.fill(BLACK);
     var half = idiv(TIME_Y1 - TIME_Y0, 2);
-    var size = fit(font, TIME_X1 - TIME_X0, half - 2, !!opts.mono);
-    drawField(fr, font, opts.hh, TIME_Y0, size, !!opts.mono);
-    drawField(fr, font, opts.mm, TIME_Y0 + half, size, !!opts.mono);
+    var spacing = opts.spacing || PROPORTIONAL;
+    var size = fit(font, TIME_X1 - TIME_X0, half - 2, spacing !== PROPORTIONAL);
+    drawField(fr, font, opts.hh, TIME_Y0, size, spacing);
+    drawField(fr, font, opts.mm, TIME_Y0 + half, size, spacing);
     for (var y = STRIP_Y0; y < STRIP_Y1; y += 2) fr.set(RULE_X, y, DARK);
     drawStrip(fr, opts.stats);
     return fr.px;

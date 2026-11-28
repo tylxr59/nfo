@@ -20,7 +20,8 @@ static uint8_t *s_chars;
 static uint8_t *s_attrs;
 static int s_rows;
 static bool s_loaded;
-static bool s_mono;
+static TdfSpacing s_spacing;
+static bool s_box_valid;  // cached TDF_MONO ink box (see prv_mono_box)
 
 // DOS 16-colour palette; every entry is exact in the Pebble 64-colour space.
 static const uint8_t DOS_RGB[16][3] = {
@@ -163,12 +164,16 @@ bool tdf_load(uint16_t id) {
   s_attrs = attrs;
   s_rows = rows;
   s_loaded = true;
+  s_box_valid = false;
   return true;
 }
 
 int tdf_rows(void) { return s_rows; }
 
-void tdf_set_mono(bool mono) { s_mono = mono; }
+void tdf_set_spacing(TdfSpacing spacing) {
+  s_spacing = spacing;
+  s_box_valid = false;
+}
 
 static int prv_max_width(int from, int to) {
   int m = 0;
@@ -179,11 +184,12 @@ static int prv_max_width(int from, int to) {
 }
 
 // Width of digit d's slot, in cells.
-static int prv_slot(int d) { return s_mono ? prv_max_width(0, 9) : s_glyphs[d].w; }
+static bool prv_mono(void) { return s_spacing != TDF_PROPORTIONAL; }
+static int prv_slot(int d) { return prv_mono() ? prv_max_width(0, 9) : s_glyphs[d].w; }
 
 void tdf_fit(int max_w, int max_h, int *cw, int *ch) {
   // Tens digit of hours or minutes is 0-5; the ones digit can be anything.
-  int chars_wide = (s_mono ? prv_max_width(0, 9) : prv_max_width(0, 5)) + prv_max_width(0, 9);
+  int chars_wide = (prv_mono() ? prv_max_width(0, 9) : prv_max_width(0, 5)) + prv_max_width(0, 9);
   int w = 10;
   while (w > 2 && chars_wide * w > max_w) w--;
   int h = 2 * w;
@@ -193,19 +199,26 @@ void tdf_fit(int max_w, int max_h, int *cw, int *ch) {
   *ch = h;
 }
 
-int tdf_width(const char *digits, int cw) {
-  int w = 0;
-  for (const char *p = digits; *p; p++) {
-    if (*p >= '0' && *p <= '9') w += prv_slot(*p - '0') * cw;
-  }
-  return w;
-}
-
 // CP437 shade blocks: 1 = light, 2 = medium, 3 = dark. Absolute coordinates keep patterns aligned.
 static bool prv_shade(int q, int x, int y) {
   if (q == 2) return ((x + y) & 1) == 0;
   if (q == 1) return (x % 2 == 0) && (y % 2 == ((x / 2) % 2));
   return !((x % 2 == 1) && (y % 2 == ((x / 2) % 2)));
+}
+
+// While measuring, drawing grows this box (inclusive pixel bounds) instead of touching the frame.
+static bool s_measuring;
+static int s_ink_x0, s_ink_y0, s_ink_x1, s_ink_y1;
+
+static void prv_plot(int x, int y, GColor color) {
+  if (!s_measuring) {
+    fb_set(x, y, color);
+    return;
+  }
+  if (x < s_ink_x0) s_ink_x0 = x;
+  if (x > s_ink_x1) s_ink_x1 = x;
+  if (y < s_ink_y0) s_ink_y0 = y;
+  if (y > s_ink_y1) s_ink_y1 = y;
 }
 
 static void prv_cell(int ox, int oy, int cw, int ch, uint8_t c, uint8_t attr) {
@@ -231,13 +244,12 @@ static void prv_cell(int ox, int oy, int cw, int ch, uint8_t c, uint8_t attr) {
         default: on = vga[py * 16 / ch] & (0x80 >> (px * 8 / cw)); break;
       }
       uint8_t col = on ? fg : bg;
-      if (col) fb_set(x, y, on ? fgc : bgc);
+      if (col) prv_plot(x, y, on ? fgc : bgc);
     }
   }
 }
 
-void tdf_draw(int x, int y, const char *digits, int cw, int ch) {
-  if (!s_loaded) return;
+static void prv_draw(int x, int y, const char *digits, int cw, int ch) {
   for (const char *p = digits; *p; p++) {
     if (*p < '0' || *p > '9') continue;
     int d = *p - '0';
@@ -252,4 +264,50 @@ void tdf_draw(int x, int y, const char *digits, int cw, int ch) {
     }
     x += slot;
   }
+}
+
+static void prv_measure_begin(void) {
+  s_measuring = true;
+  s_ink_x0 = s_ink_y0 = INT16_MAX;
+  s_ink_x1 = s_ink_y1 = INT16_MIN;
+}
+
+// TDF_MONO: the box any two digits could light, relative to the field origin. Every slot is the
+// same width, so it spans the union of all ten digits in the first slot to the same in the second.
+static int s_box_x0, s_box_y0, s_box_x1, s_box_y1, s_box_cw, s_box_ch;
+
+static void prv_mono_box(int cw, int ch) {
+  if (s_box_valid && s_box_cw == cw && s_box_ch == ch) return;
+  prv_measure_begin();
+  char digit[2] = {0, 0};
+  for (int d = 0; d < 10; d++) {
+    digit[0] = '0' + d;
+    prv_draw(0, 0, digit, cw, ch);
+  }
+  s_measuring = false;
+  s_box_x0 = s_ink_x0;
+  s_box_y0 = s_ink_y0;
+  s_box_x1 = s_ink_x1 + prv_max_width(0, 9) * cw;
+  s_box_y1 = s_ink_y1;
+  s_box_cw = cw;
+  s_box_ch = ch;
+  s_box_valid = true;
+}
+
+void tdf_draw_centered(int x, int y, int w, int h, const char *digits, int cw, int ch) {
+  if (!s_loaded) return;
+  int x0, y0, x1, y1;
+  if (s_spacing == TDF_MONO) {
+    prv_mono_box(cw, ch);
+    x0 = s_box_x0, y0 = s_box_y0, x1 = s_box_x1, y1 = s_box_y1;
+  } else {
+    // Lay the digits out at the origin and measure the pixels they actually light, so blank
+    // padding, short glyphs and narrow digits don't pull the time off centre.
+    prv_measure_begin();
+    prv_draw(0, 0, digits, cw, ch);
+    s_measuring = false;
+    x0 = s_ink_x0, y0 = s_ink_y0, x1 = s_ink_x1, y1 = s_ink_y1;
+  }
+  if (x1 < x0) return;  // nothing visible
+  prv_draw(x + (w - (x1 - x0 + 1)) / 2 - x0, y + (h - (y1 - y0 + 1)) / 2 - y0, digits, cw, ch);
 }

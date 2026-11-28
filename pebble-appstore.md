@@ -17,7 +17,7 @@ The time, in ANSI. nfo turns your Pebble Time 2 into an old warez-scene .nfo fil
 - 244 ANSI fonts in 1,021 colour variants. Preview them all at https://tylxr59.github.io/nfo/
 - Day, date, battery and weather
 - 12 or 24 hour clock, optional leading zero
-- Optional monospaced digits
+- Proportional or monospaced digits
 
 Weather uses your phone's location and Open-Meteo (no account needed).
 
