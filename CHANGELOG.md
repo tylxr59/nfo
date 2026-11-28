@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Dropped internet access to tylxr59.github.io. nfo now only connects to Open-Meteo, for weather.
+
 ## 0.3.0
 
 - Added 200 more fonts, for 244 fonts in 1,021 colour variants. Your chosen font stays the same.
