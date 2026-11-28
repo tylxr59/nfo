@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Stopped fetching the weather every time the watchface opens. It now updates only when the last reading is 30 minutes old, which saves phone battery and Bluetooth traffic.
+- Stopped rewriting unchanged settings to the watch's storage each time the watchface opens.
+
 ## 0.4.0
 
 - Centred the time on the pixels each font actually draws, so fonts with blank rows or columns, or digits shorter than the rest, no longer sit high or to one side.
