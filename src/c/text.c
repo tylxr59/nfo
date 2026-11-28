@@ -1,0 +1,65 @@
+#include "text.h"
+#include "fb.h"
+
+static uint8_t *s_vga;
+static uint8_t *s_f8;
+static uint8_t *s_f6;
+static BitFont s_font8;
+static BitFont s_font6;
+
+static uint8_t *prv_load(uint32_t resource_id) {
+  ResHandle h = resource_get_handle(resource_id);
+  size_t size = resource_size(h);
+  uint8_t *buf = malloc(size);
+  if (buf) {
+    resource_load(h, buf, size);
+  }
+  return buf;
+}
+
+bool text_init(void) {
+  s_vga = prv_load(RESOURCE_ID_CP437_8X16);
+  s_f8 = prv_load(RESOURCE_ID_CP437_8X8);
+  s_f6 = prv_load(RESOURCE_ID_CP437_8X6);
+  s_font8 = (BitFont){ .data = s_f8, .height = 8, .advance = 8 };
+  s_font6 = (BitFont){ .data = s_f6, .height = 6, .advance = 6 };
+  return s_vga && s_f8 && s_f6;
+}
+
+void text_deinit(void) {
+  free(s_vga);
+  free(s_f8);
+  free(s_f6);
+  s_vga = s_f8 = s_f6 = NULL;
+}
+
+const BitFont *text_font_8x8(void) { return &s_font8; }
+const BitFont *text_font_6x6(void) { return &s_font6; }
+
+const uint8_t *text_vga_glyph(uint8_t code) {
+  static const uint8_t blank[16];
+  return s_vga ? s_vga + code * 16 : blank;
+}
+
+int text_draw(int x, int y, const char *s, GColor color, const BitFont *font) {
+  if (!font->data) {
+    return x;
+  }
+  for (const uint8_t *p = (const uint8_t *)s; *p; p++) {
+    const uint8_t *g = font->data + (*p) * font->height;
+    for (int r = 0; r < font->height; r++) {
+      uint8_t bits = g[r];
+      for (int c = 0; c < 8 && bits; c++, bits <<= 1) {
+        if (bits & 0x80) {
+          fb_set(x + c, y + r, color);
+        }
+      }
+    }
+    x += font->advance;
+  }
+  return x;
+}
+
+int text_width(const char *s, const BitFont *font) {
+  return (int)strlen(s) * font->advance;
+}

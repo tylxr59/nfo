@@ -1,0 +1,47 @@
+# TheDraw fonts bundled into nfo, one per line: FILE.TDF  Display Name
+# Source: RoySAC TheDraw font collection (https://thedraw.njb1966.com/). Prefix a line with '-' to drop it.
+CLDCITYX.TDF   CloudCity
+ACIDSCPX.TDF   Acidscape1
+AMBUSHX.TDF    Ambush 1
+BLWTORCX.TDF   Blow Torch
+BODYCNTX.TDF   Body Count
+BONGX.TDF      Bong
+BRNDAMGX.TDF   BrainDmg
+CHNLZERO.TDF   ChannelZero
+COUNTX.TDF     Count
+CRISISX.TDF    Crisis
+CYBCRTWX.TDF   CyberCrB
+CYBRCRME.TDF   Cybercrime
+DARKCRUX.TDF   DarkCS3D
+DEATHROW.TDF   DeathRow
+DESCENTX.TDF   Descent 1
+DUSTNBNX.TDF   DustNBones
+EVILX.TDF      Evil
+EXILANSA.TDF   ExillianSAlt
+FALCONSX.TDF   Falcons
+FINAL.TDF      Final
+FONT18.TDF     Font 18
+FONT26X.TDF    Font 26
+FONT28X.TDF    Font 28
+FONT30.TDF     Font 30
+FONT37.TDF     Font 37DripB
+FONT40X.TDF    Font 40
+FONT43X.TDF    Font 43
+FONT59X.TDF    Font 59
+FONT66.TDF     Font 66
+FONT81X.TDF    Font 81
+FONT83X.TDF    Font 83
+FONT9.TDF      Font 9
+FREESIDE.TDF   Freeside
+GARDENX.TDF    Garden
+GREEDX.TDF     Greed
+GRNDZSMX.TDF   GroundZero
+HAWKX.TDF      Hawk
+KNIGHTSX.TDF   Knights
+MYSTOUSX.TDF   Mysterious
+NEUROSIX.TDF   Neurosis 1
+PANGEAX.TDF    Pangea
+PARTYX.TDF     Party
+PULSEX.TDF     Pulse
+SHELZNSH.TDF   Shellzone Sh
+-ATOMX.TDF     Atom

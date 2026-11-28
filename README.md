@@ -1,90 +1,86 @@
-<!--
-  Template checklist (delete this comment when done):
-  1. Replace every PROJECT, OWNER/PROJECT and placeholder sentence below.
-  2. Add a square logo at assets/logo.png and a screenshot at assets/screenshot.png.
-  3. Fill in the build steps in .github/workflows/release.yml.
-  4. Set the repo description and topics on GitHub, and delete sections that don't apply.
--->
+# nfo
 
-<p align="center">
-  <img src="assets/logo.png" alt="PROJECT logo" width="112" height="112">
-</p>
+A Pebble Time 2 watchface that looks like a warez-scene `.nfo` file, with the time set in real TheDraw ANSI fonts.
 
-<h1 align="center">PROJECT</h1>
+The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. A thin column of stats runs down the left edge: day and date, battery, steps, weather and heart rate. A tag line runs along the bottom. The default font is CloudCity, and 43 more TheDraw fonts are bundled, each in its original colour variants.
 
-<p align="center">
-  One sentence that says what PROJECT is and who it's for.
-</p>
+## Install
 
-<p align="center">
-  <a href="https://github.com/OWNER/PROJECT/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/OWNER/PROJECT?display_name=tag&sort=semver"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-97ca00"></a>
-</p>
+Download a tagged PBW from [GitHub Releases](https://github.com/tylxr59/nfo/releases) and open it with the Pebble app.
 
-<p align="center">
-  <a href="#-features">Features</a> ·
-  <a href="#-quick-start">Quick start</a> ·
-  <a href="#-usage">Usage</a> ·
-  <a href="#-troubleshooting">Troubleshooting</a>
-</p>
+## Features
 
----
+- Shows the time as HH over MM in TheDraw ANSI fonts, rendered from the original glyph data with the DOS 16-colour palette.
+- Bundles 44 fonts and 190 colour variants, selectable from the settings page.
+- Shows day, date, battery, step count, temperature and heart rate in a left-hand stat column.
+- Follows the watch's 12/24-hour setting, or forces either one.
+- Lets you set the tag line shown after `nfo ::` along the bottom.
 
-Two or three sentences on what problem PROJECT solves and why it exists.
+## Requirements
 
-<p align="center">
-  <img src="assets/screenshot.png" alt="PROJECT screenshot" width="720">
-</p>
+- Pebble Time 2 (`emery`).
+- The Pebble app on your phone, for settings and weather.
+- Location access on the phone for weather. Weather comes from [Open-Meteo](https://open-meteo.com/) and needs no account.
 
-> [!NOTE]
-> Optional: what PROJECT intentionally doesn't do, or its current status.
+## Screenshots
 
-## 🎯 Features
+![nfo on a Pebble Time 2](assets/screenshot.png)
 
-| Feature            | What it does                       |
-| ------------------ | ---------------------------------- |
-| 🧩 **Feature one** | What it does, in one short clause. |
-| ⚡ **Feature two** | What it does, in one short clause. |
+## Setup
 
-## 📋 Requirements
+Open the watchface settings in the Pebble app:
 
-- The platform, runtime, or hardware PROJECT runs on.
-- Anything the user must install or configure first.
+- **Font**: pick a font and colour variant. Fonts are grouped by family.
+- **Clock**: follow the watch setting, or force 12 or 24 hour.
+- **Leading zero on the hour**: show `08` or `8`.
+- **Weather** and **Temperature**: turn weather on or off and choose Celsius or Fahrenheit.
+- **Tag line**: up to 26 characters.
 
-## 🚀 Quick start
+Weather refreshes every 30 minutes and shows `--` if it is off or more than three hours old. Heart rate shows `--` until the watch has a reading.
 
-The shortest path from nothing to a working install.
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Weather shows `--` | Check that weather is on in settings, that the Pebble app has location permission, and that the phone is connected. |
+| Steps or heart rate show `0` or `--` | Make sure Pebble Health is enabled on the watch. |
+| Settings don't apply | Reopen the settings page and press Save while the watch is connected. |
+
+## Development
 
 ```sh
-# install command
+npm install
+npm run build          # build/nfo.pbw
+npm run install:emery  # run in the emery emulator
 ```
 
-## 🧭 Usage
+### Fonts
 
-How to use PROJECT once it's installed: controls, common tasks, configuration.
-
-## 🩺 Troubleshooting
-
-| Symptom          | Fix                  |
-| ---------------- | -------------------- |
-| What goes wrong. | What to check or do. |
-
-## 👋 Development
+The bundled fonts are listed in [`tools/fonts/picks.txt`](tools/fonts/picks.txt), one `FILE.TDF  Display Name` per line. Prefix a line with `-` to drop a font. To rebuild the pack after changing the list:
 
 ```sh
-# set up, test, and build from source
+npm run fonts   # downloads missing .TDF files, writes resources/fonts/fontpack.bin,
+                # src/pkjs/fonts.js and src/c/fontpack.h
 ```
 
-Bug reports and contributions are welcome through [GitHub Issues](https://github.com/OWNER/PROJECT/issues).
+The pack keeps only the digit glyphs. Colour variants that share their characters are stored once, with a colour remap for each variant. `tools/fonts/build_textfonts.py` regenerates the small CP437 bitmap fonts used for the stat column; it needs the Linux `kbd` console fonts.
 
-## 📦 Releases
+## Releases
 
-Push a `v<version>` tag that matches the project version. The [release workflow](.github/workflows/release.yml) builds PROJECT and publishes a [GitHub Release](https://github.com/OWNER/PROJECT/releases) with generated release notes.
+Push a `v<version>` tag that matches `package.json`. The [release workflow](.github/workflows/release.yml) builds the PBW and publishes a GitHub Release with that version's notes from [`CHANGELOG.md`](CHANGELOG.md).
 
-## 🤝 Acknowledgements
+To rebuild an existing release, run **Actions → Release PBW → Run workflow** and enter the existing tag. The workflow checks out that exact tag. New code needs a new version and tag.
 
-Projects and people PROJECT builds on.
+## Project Layout
 
-## 📃 License
+- `src/c/`: watchface (`main.c`), TheDraw font renderer (`tdf.c`), bitmap text (`text.c`), framebuffer helpers (`fb.c`).
+- `src/pkjs/`: settings page (`config.js`), phone-side settings and weather (`index.js`), generated font list (`fonts.js`).
+- `resources/fonts/`: generated font pack and CP437 bitmap fonts.
+- `tools/fonts/`: font list and pack builders.
+- `pebble-appstore.md`: proposed Pebble Appstore listing.
 
-PROJECT is available under the [MIT License](LICENSE).
+## License
+
+The code is available under the [MIT License](LICENSE).
+
+The TheDraw fonts come from the RoySAC TheDraw font collection, via the [TheDraw Font Preview](https://thedraw.njb1966.com/) mirror. They belong to their original authors, and their redistribution terms have not been confirmed. The CP437 bitmap fonts are converted from the Linux `kbd` console fonts.

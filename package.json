@@ -1,0 +1,69 @@
+{
+  "name": "nfo",
+  "version": "0.1.0",
+  "private": true,
+  "author": "tylxr",
+  "description": "A Pebble Time 2 watchface in the style of warez-scene .nfo files, with the time set in TheDraw ANSI fonts.",
+  "scripts": {
+    "build": "pebble build",
+    "clean": "pebble clean",
+    "fonts": "python3 tools/fonts/build_fontpack.py --fetch",
+    "install:emery": "pebble install --emulator emery --vnc",
+    "release:notes": "node tools/extract-release-notes.js"
+  },
+  "dependencies": {
+    "@rebble/clay": "^1.1.0"
+  },
+  "pebble": {
+    "displayName": "nfo",
+    "uuid": "3f5b110e-7ffa-4fa8-93ae-e2297b151903",
+    "sdkVersion": "3",
+    "manifestVersion": 1,
+    "enableMultiJS": true,
+    "capabilities": [
+      "configurable",
+      "location",
+      "health"
+    ],
+    "targetPlatforms": [
+      "emery"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "messageKeys": [
+      "FontId",
+      "ClockMode",
+      "LeadingZero",
+      "TempUnit",
+      "WeatherEnabled",
+      "TagLine",
+      "Temp",
+      "WeatherReq"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "raw",
+          "name": "FONTPACK",
+          "file": "fonts/fontpack.bin"
+        },
+        {
+          "type": "raw",
+          "name": "CP437_8X16",
+          "file": "fonts/cp437_8x16.bin"
+        },
+        {
+          "type": "raw",
+          "name": "CP437_8X8",
+          "file": "fonts/cp437_8x8.bin"
+        },
+        {
+          "type": "raw",
+          "name": "CP437_8X6",
+          "file": "fonts/cp437_8x6.bin"
+        }
+      ]
+    }
+  }
+}

@@ -14,3 +14,14 @@ node_modules/
 
 # Local secrets
 .env
+
+# Pebble
+.lock-waf_*
+.wafpickle-*
+npm-debug.log*
+
+# Downloaded TheDraw font sources (fetched by `npm run fonts`)
+/tools/fonts/tdf/
+
+# Python
+__pycache__/
