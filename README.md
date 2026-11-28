@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.repebble.com/699a87eb6ebb487b866bd243"><img alt="Pebble Appstore" src="https://img.shields.io/badge/Pebble_Appstore-nfo-ff5555"></a>
   <a href="https://github.com/tylxr59/nfo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tylxr59/nfo?display_name=tag&sort=semver"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-97ca00"></a>
 </p>
@@ -49,7 +50,7 @@ The hours and minutes sit stacked on the right in a big block-art logo font, lik
 
 ## 🚀 Quick start
 
-Download `nfo.pbw` from the [latest release](https://github.com/tylxr59/nfo/releases/latest) on your phone and open it with the Pebble app.
+Install nfo from the [Pebble Appstore](https://apps.repebble.com/699a87eb6ebb487b866bd243), or download `nfo.pbw` from the [latest release](https://github.com/tylxr59/nfo/releases/latest) on your phone and open it with the Pebble app.
 
 ## 🧭 Usage
 
