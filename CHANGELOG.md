@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - Declared the permissions nfo uses, so the Pebble app lists them: location for weather, and internet access to Open-Meteo and the font gallery only.
 
