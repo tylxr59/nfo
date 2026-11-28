@@ -27,7 +27,12 @@
 The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. Day and date, battery and weather run up the left edge like the spine of a book, leaving the rest of the screen to the time. The default font is CloudCity, and 43 more ANSI fonts are bundled, each in its original colour variants.
 
 <p align="center">
-  <img src="assets/screenshot.png" alt="nfo on a Pebble Time 2" width="300">
+  <a href="https://tylxr59.github.io/nfo/"><img src="assets/gallery-preview.png" alt="nfo at 08:32 in eight of its fonts: CloudCity, Hawk, DeathRow, Font 37 Drip, Party, GroundZero, Bong and Greed" width="880"></a>
+</p>
+
+<p align="center">
+  <b>🎨 <a href="https://tylxr59.github.io/nfo/">Browse all 190 fonts in the font gallery</a></b><br>
+  <sub>Every font drawn exactly as the watch draws it. Type any time, flip monospace, click a font to copy its name.</sub>
 </p>
 
 > [!NOTE]
