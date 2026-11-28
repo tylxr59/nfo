@@ -39,9 +39,9 @@ function settingsMessage(s) {
     FontId: fontIdFor(s.FontName),
     ClockMode: int(s.ClockMode, 0),
     LeadingZero: bool(s.LeadingZero, true) ? 1 : 0,
+    Monospace: bool(s.Monospace, false) ? 1 : 0,
     TempUnit: int(s.TempUnit, 0),
-    WeatherEnabled: bool(s.WeatherEnabled, true) ? 1 : 0,
-    TagLine: (s.TagLine === undefined ? 'time.released' : String(s.TagLine)).slice(0, 26)
+    WeatherEnabled: bool(s.WeatherEnabled, true) ? 1 : 0
   };
 }
 

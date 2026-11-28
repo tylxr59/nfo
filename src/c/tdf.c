@@ -17,6 +17,7 @@ static uint8_t *s_chars;
 static uint8_t *s_attrs;
 static int s_rows;
 static bool s_loaded;
+static bool s_mono;
 
 // DOS 16-colour palette; every entry is exact in the Pebble 64-colour space.
 static const uint8_t DOS_RGB[16][3] = {
@@ -148,6 +149,8 @@ bool tdf_load(uint16_t id) {
 
 int tdf_rows(void) { return s_rows; }
 
+void tdf_set_mono(bool mono) { s_mono = mono; }
+
 static int prv_max_width(int from, int to) {
   int m = 0;
   for (int d = from; d <= to; d++) {
@@ -156,9 +159,12 @@ static int prv_max_width(int from, int to) {
   return m;
 }
 
+// Width of digit d's slot, in cells.
+static int prv_slot(int d) { return s_mono ? prv_max_width(0, 9) : s_glyphs[d].w; }
+
 void tdf_fit(int max_w, int max_h, int *cw, int *ch) {
   // Tens digit of hours or minutes is 0-5; the ones digit can be anything.
-  int chars_wide = prv_max_width(0, 5) + prv_max_width(0, 9);
+  int chars_wide = (s_mono ? prv_max_width(0, 9) : prv_max_width(0, 5)) + prv_max_width(0, 9);
   int w = 10;
   while (w > 2 && chars_wide * w > max_w) w--;
   int h = 2 * w;
@@ -171,7 +177,7 @@ void tdf_fit(int max_w, int max_h, int *cw, int *ch) {
 int tdf_width(const char *digits, int cw) {
   int w = 0;
   for (const char *p = digits; *p; p++) {
-    if (*p >= '0' && *p <= '9') w += s_glyphs[*p - '0'].w * cw;
+    if (*p >= '0' && *p <= '9') w += prv_slot(*p - '0') * cw;
   }
   return w;
 }
@@ -215,13 +221,16 @@ void tdf_draw(int x, int y, const char *digits, int cw, int ch) {
   if (!s_loaded) return;
   for (const char *p = digits; *p; p++) {
     if (*p < '0' || *p > '9') continue;
-    const Glyph *g = &s_glyphs[*p - '0'];
+    int d = *p - '0';
+    const Glyph *g = &s_glyphs[d];
+    int slot = prv_slot(d) * cw;
+    int gx = x + (slot - g->w * cw) / 2;
     for (int r = 0; r < g->h; r++) {
       for (int c = 0; c < g->w; c++) {
         int i = g->offset + r * g->w + c;
-        prv_cell(x + c * cw, y + r * ch, cw, ch, s_chars[i], s_attrs[i]);
+        prv_cell(gx + c * cw, y + r * ch, cw, ch, s_chars[i], s_attrs[i]);
       }
     }
-    x += g->w * cw;
+    x += slot;
   }
 }

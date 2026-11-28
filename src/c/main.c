@@ -4,13 +4,15 @@
 #include "tdf.h"
 #include "text.h"
 
-// Layout (Pebble Time 2, 200x228): stat column | dotted rule | HH over MM | tag line.
-#define TIME_X0 50
+// Layout (Pebble Time 2, 200x228): vertical stat strip | dotted rule | HH over MM.
+#define TIME_X0 16
 #define TIME_X1 198
 #define TIME_Y0 2
-#define TIME_Y1 212
-#define RULE_X 46
-#define TAG_Y 218
+#define TIME_Y1 226
+#define RULE_X 12
+#define STRIP_X 2
+#define STRIP_Y0 4
+#define STRIP_Y1 224
 
 #define WEATHER_REFRESH_S (30 * 60)
 #define WEATHER_STALE_S (3 * 60 * 60)
@@ -21,18 +23,19 @@ enum {
   PERSIST_LEADING_ZERO,
   PERSIST_TEMP_UNIT,
   PERSIST_WEATHER,
-  PERSIST_TAG,
+  PERSIST_TAG,  // retired (tag line removed in 0.2.0); kept so later keys keep their numbers
   PERSIST_TEMP,
   PERSIST_TEMP_TIME,
+  PERSIST_MONO,
 };
 
 typedef struct {
   uint16_t font_id;
   uint8_t clock_mode;    // 0 follow watch, 1 12h, 2 24h
   bool leading_zero;
+  bool mono;             // monospaced digits
   uint8_t temp_unit;     // 0 C, 1 F (conversion is done on the phone)
   bool weather;
-  char tag[34];
 } Config;
 
 static Window *s_window;
@@ -45,7 +48,6 @@ static BatteryChargeState s_batt;
 static int s_cw, s_ch;
 
 #define DEFAULT_FONT_ID FONTPACK_DEFAULT_ID
-static const char *DEFAULT_TAG = "time.released";
 
 // ---------------------------------------------------------------- settings
 
@@ -53,13 +55,9 @@ static void prv_load_config(void) {
   s_cfg.font_id = persist_exists(PERSIST_FONT) ? persist_read_int(PERSIST_FONT) : DEFAULT_FONT_ID;
   s_cfg.clock_mode = persist_exists(PERSIST_CLOCK) ? persist_read_int(PERSIST_CLOCK) : 0;
   s_cfg.leading_zero = persist_exists(PERSIST_LEADING_ZERO) ? persist_read_bool(PERSIST_LEADING_ZERO) : true;
+  s_cfg.mono = persist_exists(PERSIST_MONO) ? persist_read_bool(PERSIST_MONO) : false;
   s_cfg.temp_unit = persist_exists(PERSIST_TEMP_UNIT) ? persist_read_int(PERSIST_TEMP_UNIT) : 0;
   s_cfg.weather = persist_exists(PERSIST_WEATHER) ? persist_read_bool(PERSIST_WEATHER) : true;
-  if (persist_exists(PERSIST_TAG)) {
-    persist_read_string(PERSIST_TAG, s_cfg.tag, sizeof(s_cfg.tag));
-  } else {
-    strncpy(s_cfg.tag, DEFAULT_TAG, sizeof(s_cfg.tag) - 1);
-  }
   if (persist_exists(PERSIST_TEMP_TIME)) {
     s_temp = persist_read_int(PERSIST_TEMP);
     s_temp_time = persist_read_int(PERSIST_TEMP_TIME);
@@ -70,6 +68,7 @@ static void prv_apply_font(void) {
   if (!tdf_load(s_cfg.font_id) && !tdf_loaded() && !tdf_load(DEFAULT_FONT_ID)) {
     tdf_load(0);
   }
+  tdf_set_mono(s_cfg.mono);
   int half = (TIME_Y1 - TIME_Y0) / 2;
   tdf_fit(TIME_X1 - TIME_X0, half - 2, &s_cw, &s_ch);
 }
@@ -94,36 +93,26 @@ static void prv_draw_field(const char *digits, int top) {
 typedef struct {
   const char *text;
   GColor color;
-} StatLine;
+} Span;
 
-static void prv_draw_stats(struct tm *t) {
-  static char day[8], date[8], mon[8], batt[16], steps[16], temp[16], hr[16];
-  strftime(day, sizeof(day), "%a", t);
-  strftime(date, sizeof(date), "%d", t);
+#define STRIP_GROUPS 3
+#define STRIP_SPANS 3
+#define STRIP_MIN_GAP 6
+
+// Day/date, battery and weather, set as one spine reading bottom to top, with the
+// three groups spread evenly along the strip. If long values (100%+, -100\xF8F) would
+// crowd the groups together, the BAT and WX labels are dropped.
+static void prv_draw_strip(struct tm *t) {
+  static char day[8], date[8], mon[8], batt[16], temp[16];
+  strftime(day, sizeof(day), "%a ", t);
+  strftime(date, sizeof(date), "%d ", t);
   strftime(mon, sizeof(mon), "%b", t);
   prv_upper(day);
   prv_upper(mon);
 
   snprintf(batt, sizeof(batt), "%d%%%s", s_batt.charge_percent, s_batt.is_charging ? "+" : "");
 
-  HealthValue step_count = 0;
   time_t now = time(NULL);
-  if (health_service_metric_accessible(HealthMetricStepCount, time_start_of_today(), now) & HealthServiceAccessibilityMaskAvailable) {
-    step_count = health_service_sum_today(HealthMetricStepCount);
-  }
-  if (step_count > 99999) {
-    snprintf(steps, sizeof(steps), "%dk", (int)(step_count / 1000));
-  } else {
-    snprintf(steps, sizeof(steps), "%d", (int)step_count);
-  }
-
-  HealthValue bpm = health_service_peek_current_value(HealthMetricHeartRateBPM);
-  if (bpm > 0) {
-    snprintf(hr, sizeof(hr), "%d", (int)bpm);
-  } else {
-    strcpy(hr, "--");
-  }
-
   if (s_cfg.weather && s_temp_time && now - s_temp_time < WEATHER_STALE_S) {
     snprintf(temp, sizeof(temp), "%d\xF8%c", s_temp, s_cfg.temp_unit ? 'F' : 'C');
   } else {
@@ -131,22 +120,39 @@ static void prv_draw_stats(struct tm *t) {
   }
 
   const GColor label = GColorDarkGray, value = GColorWhite, soft = GColorLightGray;
-  const StatLine lines[] = {
-    {day, soft}, {date, value}, {mon, soft}, {NULL, label},
-    {"BAT", label}, {batt, value}, {NULL, label},
-    {"STP", label}, {steps, value}, {NULL, label},
-    {"WX", label}, {temp, value}, {NULL, label},
-    {"\x03", GColorSunsetOrange}, {hr, value},
+  const Span groups[STRIP_GROUPS][STRIP_SPANS] = {
+    {{day, soft}, {date, value}, {mon, soft}},
+    {{"BAT ", label}, {batt, value}, {NULL, label}},
+    {{"WX ", label}, {temp, value}, {NULL, label}},
   };
   const BitFont *f = text_font_8x8();
-  int y = 6;
-  for (unsigned i = 0; i < ARRAY_LENGTH(lines); i++) {
-    if (lines[i].text) {
-      text_draw(3, y, lines[i].text, lines[i].color, f);
-      y += 11;
-    } else {
-      y += 5;
+
+  int lens[STRIP_GROUPS], gap = 0;
+  bool labels = true;
+  for (int pass = 0; pass < 2; pass++) {
+    int total = 0;
+    for (int g = 0; g < STRIP_GROUPS; g++) {
+      lens[g] = 0;
+      for (int i = 0; i < STRIP_SPANS && groups[g][i].text; i++) {
+        if (labels || !gcolor_equal(groups[g][i].color, label)) {
+          lens[g] += text_width(groups[g][i].text, f);
+        }
+      }
+      total += lens[g];
     }
+    gap = (STRIP_Y1 - STRIP_Y0 - total) / (STRIP_GROUPS - 1);
+    if (gap >= STRIP_MIN_GAP) break;
+    labels = false;
+  }
+  int y = STRIP_Y1 - 1;
+  for (int g = 0; g < STRIP_GROUPS; g++) {
+    int gy = y;
+    for (int i = 0; i < STRIP_SPANS && groups[g][i].text; i++) {
+      if (labels || !gcolor_equal(groups[g][i].color, label)) {
+        gy = text_draw_up(STRIP_X, gy, groups[g][i].text, groups[g][i].color, f);
+      }
+    }
+    y -= lens[g] + gap;
   }
 }
 
@@ -179,15 +185,10 @@ static void prv_canvas_update(Layer *layer, GContext *ctx) {
   prv_draw_field(hh, TIME_Y0);
   prv_draw_field(mm, TIME_Y0 + half);
 
-  for (int y = 4; y < TIME_Y1; y += 2) {
+  for (int y = STRIP_Y0; y < STRIP_Y1; y += 2) {
     fb_set(RULE_X, y, GColorDarkGray);
   }
-  prv_draw_stats(t);
-
-  const BitFont *f6 = text_font_6x6();
-  int x = text_draw(3, TAG_Y, "nfo", GColorWhite, f6);
-  x = text_draw(x, TAG_Y, " :: ", GColorDarkGray, f6);
-  text_draw(x, TAG_Y, s_cfg.tag, GColorLightGray, f6);
+  prv_draw_strip(t);
 
   fb_end();
   graphics_release_frame_buffer(ctx, frame);
@@ -227,6 +228,14 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
     s_cfg.leading_zero = t->value->int32 != 0;
     persist_write_bool(PERSIST_LEADING_ZERO, s_cfg.leading_zero);
   }
+  if ((t = dict_find(iter, MESSAGE_KEY_Monospace))) {
+    bool mono = t->value->int32 != 0;
+    if (mono != s_cfg.mono) {
+      s_cfg.mono = mono;
+      persist_write_bool(PERSIST_MONO, mono);
+      prv_apply_font();
+    }
+  }
   if ((t = dict_find(iter, MESSAGE_KEY_TempUnit))) {
     s_cfg.temp_unit = t->value->int32;
     persist_write_int(PERSIST_TEMP_UNIT, s_cfg.temp_unit);
@@ -234,11 +243,6 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
   if ((t = dict_find(iter, MESSAGE_KEY_WeatherEnabled))) {
     s_cfg.weather = t->value->int32 != 0;
     persist_write_bool(PERSIST_WEATHER, s_cfg.weather);
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_TagLine))) {
-    strncpy(s_cfg.tag, t->value->cstring, sizeof(s_cfg.tag) - 1);
-    s_cfg.tag[sizeof(s_cfg.tag) - 1] = '\0';
-    persist_write_string(PERSIST_TAG, s_cfg.tag);
   }
   if ((t = dict_find(iter, MESSAGE_KEY_Temp))) {
     s_temp = t->value->int32;
@@ -262,12 +266,6 @@ static void prv_tick(struct tm *t, TimeUnits changed) {
 static void prv_battery(BatteryChargeState state) {
   s_batt = state;
   layer_mark_dirty(s_canvas);
-}
-
-static void prv_health(HealthEventType event, void *context) {
-  if (event == HealthEventMovementUpdate || event == HealthEventHeartRateUpdate) {
-    layer_mark_dirty(s_canvas);
-  }
 }
 
 static void prv_window_load(Window *window) {
@@ -297,7 +295,6 @@ static void prv_init(void) {
 
   tick_timer_service_subscribe(MINUTE_UNIT, prv_tick);
   battery_state_service_subscribe(prv_battery);
-  health_service_events_subscribe(prv_health, NULL);
 
   app_message_register_inbox_received(prv_inbox);
   app_message_open(256, 64);
@@ -306,7 +303,6 @@ static void prv_init(void) {
 static void prv_deinit(void) {
   tick_timer_service_unsubscribe();
   battery_state_service_unsubscribe();
-  health_service_events_unsubscribe();
   window_destroy(s_window);
   tdf_unload();
   text_deinit();

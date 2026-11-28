@@ -4,7 +4,6 @@
 Outputs (one byte per glyph row, MSB = leftmost pixel, 256 glyphs in CP437 order):
   resources/fonts/cp437_8x16.bin  VGA 8x16  - renders non-block characters inside TheDraw glyphs
   resources/fonts/cp437_8x8.bin   8x8       - stat column text
-  resources/fonts/cp437_8x6.bin   8x6       - tag line text (glyphs use the left 6 columns)
 Needs the kbd console fonts (/usr/lib/kbd/consolefonts). The generated .bin files are
 committed, so this only needs re-running to change fonts.
 """
@@ -58,4 +57,3 @@ def convert(src, dst):
 
 convert('default8x16.psfu.gz', 'cp437_8x16.bin')
 convert('drdos8x8.psfu.gz', 'cp437_8x8.bin')
-convert('drdos8x6.psfu.gz', 'cp437_8x6.bin')

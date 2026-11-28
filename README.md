@@ -1,60 +1,82 @@
-# nfo
+<p align="center">
+  <img src="assets/logo.png" alt="nfo logo" width="112" height="112">
+</p>
 
-A Pebble Time 2 watchface that looks like a warez-scene `.nfo` file, with the time set in real TheDraw ANSI fonts.
+<h1 align="center">nfo</h1>
 
-The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. A thin column of stats runs down the left edge: day and date, battery, steps, weather and heart rate. A tag line runs along the bottom. The default font is CloudCity, and 43 more TheDraw fonts are bundled, each in its original colour variants.
+<p align="center">
+  <b>The time, in ANSI.</b> A Pebble Time 2 watchface that looks like a warez-scene <code>.nfo</code> file, with the time set in real TheDraw fonts.
+</p>
 
-## Install
+<p align="center">
+  <a href="https://github.com/tylxr59/nfo/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tylxr59/nfo?display_name=tag&sort=semver"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-97ca00"></a>
+</p>
 
-Download a tagged PBW from [GitHub Releases](https://github.com/tylxr59/nfo/releases) and open it with the Pebble app.
+<p align="center">
+  <a href="#-features">Features</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-usage">Usage</a> ·
+  <a href="https://tylxr59.github.io/nfo/">Font gallery</a> ·
+  <a href="#-troubleshooting">Troubleshooting</a>
+</p>
 
-## Features
+---
 
-- Shows the time as HH over MM in TheDraw ANSI fonts, rendered from the original glyph data with the DOS 16-colour palette.
-- Bundles 44 fonts and 190 colour variants, selectable from the settings page.
-- Shows day, date, battery, step count, temperature and heart rate in a left-hand stat column.
-- Follows the watch's 12/24-hour setting, or forces either one.
-- Lets you set the tag line shown after `nfo ::` along the bottom.
+The hours and minutes sit stacked on the right in a big block-art logo font, like the group names at the top of an old release `.nfo`. Day and date, battery and weather run up the left edge like the spine of a book, leaving the rest of the screen to the time. The default font is CloudCity, and 43 more TheDraw fonts are bundled, each in its original colour variants.
 
-## Requirements
+<p align="center">
+  <img src="assets/screenshot.png" alt="nfo on a Pebble Time 2" width="300">
+</p>
+
+> [!NOTE]
+> nfo only targets the Pebble Time 2 (`emery`). Two more faces in the same style, a `file_id.diz` card and a cracktro, are planned as separate watchfaces.
+
+## 🎯 Features
+
+| Feature                 | What it does                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| 🔤 **TheDraw fonts**    | Draws HH over MM from the original glyph data, in the DOS 16-colour palette.        |
+| 🎨 **190 variants**     | Bundles 44 fonts in all their colour variants, picked from the settings page.       |
+| 📊 **Side strip**       | Shows day, date, battery and temperature as vertical text up the left edge.         |
+| 🕗 **12/24 hour**       | Follows the watch's clock setting, or forces either one, with an optional leading zero. |
+
+## 📋 Requirements
 
 - Pebble Time 2 (`emery`).
 - The Pebble app on your phone, for settings and weather.
 - Location access on the phone for weather. Weather comes from [Open-Meteo](https://open-meteo.com/) and needs no account.
 
-## Screenshots
+## 🚀 Quick start
 
-![nfo on a Pebble Time 2](assets/screenshot.png)
+Download `nfo.pbw` from the [latest release](https://github.com/tylxr59/nfo/releases/latest) on your phone and open it with the Pebble app.
 
-## Setup
+## 🧭 Usage
 
 Open the watchface settings in the Pebble app:
 
-- **Font**: pick a font and colour variant. Fonts are grouped by family.
+- **Font**: pick a font and colour variant. Fonts are grouped by family. Browse them all in the [font gallery](https://tylxr59.github.io/nfo/), which draws each one exactly as the watch does, at any time you type in.
 - **Clock**: follow the watch setting, or force 12 or 24 hour.
 - **Leading zero on the hour**: show `08` or `8`.
+- **Monospaced digits**: give every digit the width of the font's widest digit, so the time doesn't shift as it changes. Off by default.
 - **Weather** and **Temperature**: turn weather on or off and choose Celsius or Fahrenheit.
-- **Tag line**: up to 26 characters.
 
-Weather refreshes every 30 minutes and shows `--` if it is off or more than three hours old. Heart rate shows `--` until the watch has a reading.
+Weather refreshes every 30 minutes and shows `--` if it is off or more than three hours old. Battery shows a `+` while charging.
 
-## Troubleshooting
+## 🩺 Troubleshooting
 
-| Symptom | Fix |
-| --- | --- |
-| Weather shows `--` | Check that weather is on in settings, that the Pebble app has location permission, and that the phone is connected. |
-| Steps or heart rate show `0` or `--` | Make sure Pebble Health is enabled on the watch. |
-| Settings don't apply | Reopen the settings page and press Save while the watch is connected. |
+| Symptom                              | Fix                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Weather shows `--`                   | Check that weather is on in settings, that the Pebble app has location permission, and that the phone is connected. |
+| Settings don't apply                 | Reopen the settings page and press Save while the watch is connected.                                               |
 
-## Development
+## 👋 Development
 
 ```sh
 npm install
 npm run build          # build/nfo.pbw
 npm run install:emery  # run in the emery emulator
 ```
-
-### Fonts
 
 The bundled fonts are listed in [`tools/fonts/picks.txt`](tools/fonts/picks.txt), one `FILE.TDF  Display Name` per line. Prefix a line with `-` to drop a font. To rebuild the pack after changing the list:
 
@@ -63,15 +85,9 @@ npm run fonts   # downloads missing .TDF files, writes resources/fonts/fontpack.
                 # src/pkjs/fonts.js and src/c/fontpack.h
 ```
 
-The pack keeps only the digit glyphs. Colour variants that share their characters are stored once, with a colour remap for each variant. `tools/fonts/build_textfonts.py` regenerates the small CP437 bitmap fonts used for the stat column; it needs the Linux `kbd` console fonts.
+The pack keeps only the digit glyphs. Colour variants that share their characters are stored once, with a colour remap for each variant. `tools/fonts/build_textfonts.py` regenerates the small CP437 bitmap fonts used for the side strip; it needs the Linux `kbd` console fonts.
 
-## Releases
-
-Push a `v<version>` tag that matches `package.json`. The [release workflow](.github/workflows/release.yml) builds the PBW and publishes a GitHub Release with that version's notes from [`CHANGELOG.md`](CHANGELOG.md).
-
-To rebuild an existing release, run **Actions → Release PBW → Run workflow** and enter the existing tag. The workflow checks out that exact tag. New code needs a new version and tag.
-
-## Project Layout
+Project layout:
 
 - `src/c/`: watchface (`main.c`), TheDraw font renderer (`tdf.c`), bitmap text (`text.c`), framebuffer helpers (`fb.c`).
 - `src/pkjs/`: settings page (`config.js`), phone-side settings and weather (`index.js`), generated font list (`fonts.js`).
@@ -79,8 +95,25 @@ To rebuild an existing release, run **Actions → Release PBW → Run workflow**
 - `tools/fonts/`: font list and pack builders.
 - `pebble-appstore.md`: proposed Pebble Appstore listing.
 
-## License
+The [font gallery](https://tylxr59.github.io/nfo/) lives in `site/`. `site/render.js` is a JavaScript port of the watch renderer that reads the same font pack, so keep it in step with `src/c/tdf.c` and the side strip in `src/c/main.c`. `npm run site` builds it into `_site/`, which you can open straight from disk. The [gallery workflow](.github/workflows/pages.yml) redeploys it when the fonts or the page change.
 
-The code is available under the [MIT License](LICENSE).
+Bug reports and contributions are welcome through [GitHub Issues](https://github.com/tylxr59/nfo/issues).
 
-The TheDraw fonts come from the RoySAC TheDraw font collection, via the [TheDraw Font Preview](https://thedraw.njb1966.com/) mirror. They belong to their original authors, and their redistribution terms have not been confirmed. The CP437 bitmap fonts are converted from the Linux `kbd` console fonts.
+## 📦 Releases
+
+Push a `v<version>` tag that matches `package.json`. The [release workflow](.github/workflows/release.yml) builds the PBW and publishes a [GitHub Release](https://github.com/tylxr59/nfo/releases) with that version's notes from [`CHANGELOG.md`](CHANGELOG.md).
+
+To rebuild an existing release, run **Actions → Release PBW → Run workflow** and enter the existing tag. The workflow checks out that exact tag. New code needs a new version and tag.
+
+## 🤝 Acknowledgements
+
+- The fonts come from the RoySAC TheDraw font collection, via the [TheDraw Font Preview](https://thedraw.njb1966.com/) mirror. They belong to their original authors.
+- The CP437 bitmap fonts are converted from the Linux `kbd` console fonts.
+- Weather data comes from [Open-Meteo](https://open-meteo.com/).
+- Layout ideas come from the BRUTAL, Jealous and Naive watchfaces.
+
+## 📃 License
+
+nfo's code is available under the [MIT License](LICENSE).
+
+The bundled TheDraw fonts are not covered by that license, and their redistribution terms have not been confirmed.

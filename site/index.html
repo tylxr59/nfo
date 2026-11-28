@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nfo fonts</title>
+  <meta name="description" content="Every TheDraw font in the nfo Pebble watchface, drawn the way the watch draws it.">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <img class="logo" src="logo.png" alt="" width="72" height="72">
+    <div>
+      <h1>nfo fonts</h1>
+      <p class="lead"><b>The time, in ANSI.</b> Every font in the <a href="https://github.com/tylxr59/nfo">nfo</a> watchface for Pebble Time 2, drawn the way the watch draws it. Pick one in the watchface settings under <b>Font</b>.</p>
+      <p class="count" id="count"></p>
+    </div>
+  </header>
+
+  <form class="controls" id="controls" autocomplete="off" onsubmit="return false">
+    <label class="field">
+      <span>Time</span>
+      <input id="time" type="text" inputmode="numeric" value="08:32" maxlength="5" spellcheck="false" aria-describedby="time-hint">
+    </label>
+    <button type="button" id="now">Now</button>
+    <label class="check">
+      <input id="mono" type="checkbox">
+      <span>Monospaced digits</span>
+    </label>
+    <label class="field grow">
+      <span>Find</span>
+      <input id="query" type="search" placeholder="font name" spellcheck="false">
+    </label>
+    <span class="hint" id="time-hint">HH:MM, e.g. 23:59 or 8:05</span>
+  </form>
+
+  <main id="families"></main>
+  <p class="empty" id="empty" hidden>No fonts match.</p>
+
+  <footer>
+    <p>Previews are rendered from the watchface's own font pack with a port of its renderer, so they match the watch pixel for pixel. Colours use the pure DOS palette; the Time 2 screen shows blues and cyans a little softer.</p>
+    <p>Fonts from the RoySAC TheDraw font collection, via <a href="https://thedraw.njb1966.com/">TheDraw Font Preview</a>. They belong to their original authors. · <a href="https://github.com/tylxr59/nfo">Source on GitHub</a></p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="render.js"></script>
+  <script src="gallery.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 # Build output
 /dist/
 /build/
+/_site/
 
 # Dependencies and environments
 node_modules/

@@ -31,7 +31,7 @@ module.exports = [
   },
   {
     type: 'text',
-    defaultValue: 'The time, set in TheDraw ANSI fonts.'
+    defaultValue: 'The time, in ANSI.'
   },
   {
     type: 'section',
@@ -41,6 +41,7 @@ module.exports = [
         type: 'select',
         messageKey: 'FontName',
         label: 'Font',
+        description: 'Preview every font at <a href="https://tylxr59.github.io/nfo/">tylxr59.github.io/nfo</a>.',
         defaultValue: defaultFontName(),
         options: fontOptions()
       },
@@ -60,6 +61,13 @@ module.exports = [
         messageKey: 'LeadingZero',
         label: 'Leading zero on the hour',
         defaultValue: true
+      },
+      {
+        type: 'toggle',
+        messageKey: 'Monospace',
+        label: 'Monospaced digits',
+        description: 'Give every digit the same width so the time stays put as it changes.',
+        defaultValue: false
       }
     ]
   },
@@ -83,14 +91,6 @@ module.exports = [
           { label: 'Celsius', value: '0' },
           { label: 'Fahrenheit', value: '1' }
         ]
-      },
-      {
-        type: 'input',
-        messageKey: 'TagLine',
-        label: 'Tag line',
-        description: 'Shown after "nfo ::" along the bottom. Up to 26 characters.',
-        defaultValue: 'time.released',
-        attributes: { maxlength: 26 }
       }
     ]
   },
