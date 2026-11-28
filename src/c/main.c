@@ -212,48 +212,64 @@ static void prv_request_weather(void) {
   }
 }
 
+// The phone resends every setting each time the face starts; only write what changed, to spare
+// the flash and a redraw.
+static bool prv_set_int(uint8_t *field, uint32_t key, int32_t value) {
+  if (*field == value) return false;
+  *field = value;
+  persist_write_int(key, value);
+  return true;
+}
+
+static bool prv_set_bool(bool *field, uint32_t key, bool value) {
+  if (*field == value) return false;
+  *field = value;
+  persist_write_bool(key, value);
+  return true;
+}
+
 static void prv_inbox(DictionaryIterator *iter, void *context) {
   Tuple *t;
+  bool dirty = false;
   if ((t = dict_find(iter, MESSAGE_KEY_FontId))) {
     uint16_t id = (uint16_t)t->value->int32;
     if (id != s_cfg.font_id || !tdf_loaded()) {
       s_cfg.font_id = id;
       persist_write_int(PERSIST_FONT, id);
       prv_apply_font();
+      dirty = true;
     }
   }
   if ((t = dict_find(iter, MESSAGE_KEY_ClockMode))) {
-    s_cfg.clock_mode = t->value->int32;
-    persist_write_int(PERSIST_CLOCK, s_cfg.clock_mode);
+    dirty |= prv_set_int(&s_cfg.clock_mode, PERSIST_CLOCK, t->value->int32);
   }
   if ((t = dict_find(iter, MESSAGE_KEY_LeadingZero))) {
-    s_cfg.leading_zero = t->value->int32 != 0;
-    persist_write_bool(PERSIST_LEADING_ZERO, s_cfg.leading_zero);
+    dirty |= prv_set_bool(&s_cfg.leading_zero, PERSIST_LEADING_ZERO, t->value->int32 != 0);
   }
   if ((t = dict_find(iter, MESSAGE_KEY_DigitSpacing))) {
     uint8_t spacing = t->value->int32;
     if (spacing > TDF_MONO_CENTRED) spacing = TDF_PROPORTIONAL;
-    if (spacing != s_cfg.spacing) {
-      s_cfg.spacing = spacing;
-      persist_write_int(PERSIST_SPACING, spacing);
+    if (prv_set_int(&s_cfg.spacing, PERSIST_SPACING, spacing)) {
       prv_apply_font();
+      dirty = true;
     }
   }
   if ((t = dict_find(iter, MESSAGE_KEY_TempUnit))) {
-    s_cfg.temp_unit = t->value->int32;
-    persist_write_int(PERSIST_TEMP_UNIT, s_cfg.temp_unit);
+    dirty |= prv_set_int(&s_cfg.temp_unit, PERSIST_TEMP_UNIT, t->value->int32);
   }
   if ((t = dict_find(iter, MESSAGE_KEY_WeatherEnabled))) {
-    s_cfg.weather = t->value->int32 != 0;
-    persist_write_bool(PERSIST_WEATHER, s_cfg.weather);
+    dirty |= prv_set_bool(&s_cfg.weather, PERSIST_WEATHER, t->value->int32 != 0);
   }
   if ((t = dict_find(iter, MESSAGE_KEY_Temp))) {
     s_temp = t->value->int32;
     s_temp_time = time(NULL);
     persist_write_int(PERSIST_TEMP, s_temp);
     persist_write_int(PERSIST_TEMP_TIME, s_temp_time);
+    dirty = true;
   }
-  layer_mark_dirty(s_canvas);
+  if (dirty) {
+    layer_mark_dirty(s_canvas);
+  }
 }
 
 // ---------------------------------------------------------------- events

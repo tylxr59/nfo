@@ -5,6 +5,10 @@ var fonts = require('./fonts');
 var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
 
 var WEATHER_TIMEOUT_MS = 20000;
+var WEATHER_REFRESH_MS = 30 * 60 * 1000;  // matches WEATHER_REFRESH_S on the watch
+var WEATHER_SENT_KEY = 'nfo-weather-sent';
+var WEATHER_BUSY_MS = 60000;  // longest a fetch can take: location (15 s) plus the request (20 s)
+var weatherBusySince = 0;
 
 function loadSettings() {
   try {
@@ -61,10 +65,19 @@ function send(dict, label) {
   });
 }
 
+function weatherIsFresh() {
+  var sent = parseInt(localStorage.getItem(WEATHER_SENT_KEY), 10);
+  return !isNaN(sent) && Date.now() - sent < WEATHER_REFRESH_MS;
+}
+
+// One fetch at a time: the watch's request and a settings save can arrive together. The busy
+// flag expires on its own in case a callback never fires.
 function fetchWeather() {
   var s = loadSettings();
-  if (!bool(s.WeatherEnabled, true)) return;
+  if (!bool(s.WeatherEnabled, true) || Date.now() - weatherBusySince < WEATHER_BUSY_MS) return;
   var fahrenheit = int(s.TempUnit, 0) === 1;
+  weatherBusySince = Date.now();
+  function finish() { weatherBusySince = 0; }
 
   navigator.geolocation.getCurrentPosition(function(pos) {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + pos.coords.latitude.toFixed(2) +
@@ -76,19 +89,25 @@ function fetchWeather() {
       if (done) return;
       done = true;
       try { req.abort(); } catch (e) {}
+      finish();
       console.log('nfo: weather timeout');
     }, WEATHER_TIMEOUT_MS);
     req.onload = function() {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      finish();
       if (req.status < 200 || req.status >= 300) {
         console.log('nfo: weather HTTP ' + req.status);
         return;
       }
       try {
         var t = JSON.parse(req.responseText).current.temperature_2m;
-        send({ Temp: Math.round(t) }, 'weather');
+        Pebble.sendAppMessage({ Temp: Math.round(t) }, function() {
+          localStorage.setItem(WEATHER_SENT_KEY, String(Date.now()));
+        }, function(e) {
+          console.log('nfo: send weather failed: ' + JSON.stringify(e && e.error));
+        });
       } catch (e) {
         console.log('nfo: weather parse error ' + e);
       }
@@ -97,19 +116,23 @@ function fetchWeather() {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      finish();
       console.log('nfo: weather network error');
     };
     req.open('GET', url, true);
     req.send();
   }, function(err) {
+    finish();
     console.log('nfo: location error ' + (err && err.message));
   }, { timeout: 15000, maximumAge: 10 * 60 * 1000 });
 }
 
+// The face restarts whenever you come back to it, so only fetch weather here if the last
+// reading is old. Otherwise the watch asks for it when its reading turns 30 minutes old.
 Pebble.addEventListener('ready', function() {
   migrateSettings();
   send(settingsMessage(loadSettings()), 'settings');
-  setTimeout(fetchWeather, 1500);
+  if (!weatherIsFresh()) setTimeout(fetchWeather, 1500);
 });
 
 Pebble.addEventListener('appmessage', function(e) {
