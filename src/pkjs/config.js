@@ -85,8 +85,21 @@ module.exports = [
         type: 'toggle',
         messageKey: 'WeatherEnabled',
         label: 'Weather',
-        description: 'Uses your phone location and Open-Meteo. Refreshes every 30 minutes.',
+        description: 'Uses your phone location and Open-Meteo.',
         defaultValue: true
+      },
+      {
+        type: 'select',
+        messageKey: 'WeatherInterval',
+        label: 'Weather refresh',
+        description: 'Longer intervals use less phone battery. The reading shows -- once it misses three refreshes, or after three hours if that is longer.',
+        defaultValue: '60',
+        options: [
+          { label: 'Every 30 minutes', value: '30' },
+          { label: 'Every hour', value: '60' },
+          { label: 'Every 2 hours', value: '120' },
+          { label: 'Every 3 hours', value: '180' }
+        ]
       },
       {
         type: 'radiogroup',

@@ -39,7 +39,8 @@
       "WeatherEnabled",
       "Temp",
       "WeatherReq",
-      "DigitSpacing"
+      "DigitSpacing",
+      "WeatherInterval"
     ],
     "resources": {
       "media": [

@@ -68,9 +68,9 @@ Open the watchface settings in the Pebble app:
   - **Proportional** (default): each digit keeps its own width and the time is centred, so it shifts as the digits change.
   - **Monospaced**: every digit takes the width of the font's widest digit, so the time never moves.
   - **Monospaced, centred**: the same spacing, recentred on the digits shown, so it shifts a little when a narrow digit like `1` comes or goes.
-- **Weather** and **Temperature**: turn weather on or off and choose Celsius or Fahrenheit.
+- **Weather**, **Weather refresh** and **Temperature**: turn weather on or off, choose how often it updates (every 30 minutes, hour, 2 hours or 3 hours; hourly by default) and choose Celsius or Fahrenheit.
 
-Weather refreshes every 30 minutes and shows `--` if it is off or more than three hours old. Battery shows a `+` while charging.
+If the phone can't get a location fix, weather uses the last place it found you. Weather shows `--` if it is off, or once it has missed three refreshes (never sooner than three hours). Battery shows a `+` while charging.
 
 ## 🩺 Troubleshooting
 

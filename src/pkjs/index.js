@@ -5,10 +5,11 @@ var fonts = require('./fonts');
 var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
 
 var WEATHER_TIMEOUT_MS = 20000;
-var WEATHER_REFRESH_MS = 30 * 60 * 1000;  // matches WEATHER_REFRESH_S on the watch
+var WEATHER_INTERVAL_DEFAULT = 60;  // minutes; matches WEATHER_INTERVAL_DEFAULT on the watch
 var WEATHER_SENT_KEY = 'nfo-weather-sent';
 var WEATHER_BUSY_MS = 60000;  // longest a fetch can take: location (15 s) plus the request (20 s)
 var weatherBusySince = 0;
+var LOCATION_KEY = 'nfo-last-location';  // last good fix, used when the phone can't get one
 
 function loadSettings() {
   try {
@@ -55,7 +56,8 @@ function settingsMessage(s) {
     LeadingZero: bool(s.LeadingZero, true) ? 1 : 0,
     DigitSpacing: int(s.DigitSpacing, 0),
     TempUnit: int(s.TempUnit, 0),
-    WeatherEnabled: bool(s.WeatherEnabled, true) ? 1 : 0
+    WeatherEnabled: bool(s.WeatherEnabled, true) ? 1 : 0,
+    WeatherInterval: weatherInterval(s)
   };
 }
 
@@ -65,9 +67,23 @@ function send(dict, label) {
   });
 }
 
+function weatherInterval(s) {
+  var m = int(s.WeatherInterval, WEATHER_INTERVAL_DEFAULT);
+  return m > 0 && m <= 180 ? m : WEATHER_INTERVAL_DEFAULT;
+}
+
 function weatherIsFresh() {
   var sent = parseInt(localStorage.getItem(WEATHER_SENT_KEY), 10);
-  return !isNaN(sent) && Date.now() - sent < WEATHER_REFRESH_MS;
+  return !isNaN(sent) && Date.now() - sent < weatherInterval(loadSettings()) * 60 * 1000;
+}
+
+function lastLocation() {
+  try {
+    var l = JSON.parse(localStorage.getItem(LOCATION_KEY));
+    return l && l.lat !== undefined && l.lon !== undefined ? l : null;
+  } catch (e) {
+    return null;
+  }
 }
 
 // One fetch at a time: the watch's request and a settings save can arrive together. The busy
@@ -79,9 +95,9 @@ function fetchWeather() {
   weatherBusySince = Date.now();
   function finish() { weatherBusySince = 0; }
 
-  navigator.geolocation.getCurrentPosition(function(pos) {
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + pos.coords.latitude.toFixed(2) +
-      '&longitude=' + pos.coords.longitude.toFixed(2) +
+  function request(lat, lon) {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat +
+      '&longitude=' + lon +
       '&current=temperature_2m' + (fahrenheit ? '&temperature_unit=fahrenheit' : '');
     var req = new XMLHttpRequest();
     var done = false;
@@ -121,14 +137,26 @@ function fetchWeather() {
     };
     req.open('GET', url, true);
     req.send();
+  }
+
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    var lat = pos.coords.latitude.toFixed(2), lon = pos.coords.longitude.toFixed(2);
+    localStorage.setItem(LOCATION_KEY, JSON.stringify({ lat: lat, lon: lon }));
+    request(lat, lon);
   }, function(err) {
-    finish();
     console.log('nfo: location error ' + (err && err.message));
+    var last = lastLocation();
+    if (!last) {
+      finish();
+      return;
+    }
+    console.log('nfo: using last known location');
+    request(last.lat, last.lon);
   }, { timeout: 15000, maximumAge: 10 * 60 * 1000 });
 }
 
 // The face restarts whenever you come back to it, so only fetch weather here if the last
-// reading is old. Otherwise the watch asks for it when its reading turns 30 minutes old.
+// reading is old. Otherwise the watch asks for it when its reading is one refresh interval old.
 Pebble.addEventListener('ready', function() {
   migrateSettings();
   send(settingsMessage(loadSettings()), 'settings');

@@ -14,8 +14,9 @@
 #define STRIP_Y0 4
 #define STRIP_Y1 224
 
-#define WEATHER_REFRESH_S (30 * 60)
-#define WEATHER_STALE_S (3 * 60 * 60)
+#define WEATHER_INTERVAL_DEFAULT 60  // minutes
+#define WEATHER_INTERVAL_MAX 180
+#define WEATHER_STALE_MIN_S (3 * 60 * 60)
 
 enum {
   PERSIST_FONT = 1,
@@ -28,6 +29,7 @@ enum {
   PERSIST_TEMP_TIME,
   PERSIST_MONO,     // retired after 0.3.2 (a bool); read once to migrate to PERSIST_SPACING
   PERSIST_SPACING,
+  PERSIST_WEATHER_INTERVAL,
 };
 
 typedef struct {
@@ -37,6 +39,7 @@ typedef struct {
   uint8_t spacing;       // TdfSpacing
   uint8_t temp_unit;     // 0 C, 1 F (conversion is done on the phone)
   bool weather;
+  uint8_t weather_interval;  // minutes between weather refreshes
 } Config;
 
 static Window *s_window;
@@ -64,6 +67,11 @@ static void prv_load_config(void) {
   if (s_cfg.spacing > TDF_MONO_CENTRED) s_cfg.spacing = TDF_PROPORTIONAL;
   s_cfg.temp_unit = persist_exists(PERSIST_TEMP_UNIT) ? persist_read_int(PERSIST_TEMP_UNIT) : 0;
   s_cfg.weather = persist_exists(PERSIST_WEATHER) ? persist_read_bool(PERSIST_WEATHER) : true;
+  s_cfg.weather_interval = persist_exists(PERSIST_WEATHER_INTERVAL)
+    ? persist_read_int(PERSIST_WEATHER_INTERVAL) : WEATHER_INTERVAL_DEFAULT;
+  if (s_cfg.weather_interval == 0 || s_cfg.weather_interval > WEATHER_INTERVAL_MAX) {
+    s_cfg.weather_interval = WEATHER_INTERVAL_DEFAULT;
+  }
   if (persist_exists(PERSIST_TEMP_TIME)) {
     s_temp = persist_read_int(PERSIST_TEMP);
     s_temp_time = persist_read_int(PERSIST_TEMP_TIME);
@@ -77,6 +85,16 @@ static void prv_apply_font(void) {
   tdf_set_spacing(s_cfg.spacing);
   int half = (TIME_Y1 - TIME_Y0) / 2;
   tdf_fit(TIME_X1 - TIME_X0, half - 2, &s_cw, &s_ch);
+}
+
+static time_t prv_weather_refresh_s(void) {
+  return s_cfg.weather_interval * 60;
+}
+
+// A reading counts as stale after three missed refreshes, and never sooner than three hours.
+static time_t prv_weather_stale_s(void) {
+  time_t s = 3 * prv_weather_refresh_s();
+  return s > WEATHER_STALE_MIN_S ? s : WEATHER_STALE_MIN_S;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -115,7 +133,7 @@ static void prv_draw_strip(struct tm *t) {
   snprintf(batt, sizeof(batt), "%d%%%s", s_batt.charge_percent, s_batt.is_charging ? "+" : "");
 
   time_t now = time(NULL);
-  if (s_cfg.weather && s_temp_time && now - s_temp_time < WEATHER_STALE_S) {
+  if (s_cfg.weather && s_temp_time && now - s_temp_time < prv_weather_stale_s()) {
     snprintf(temp, sizeof(temp), "%d\xF8%c", s_temp, s_cfg.temp_unit ? 'F' : 'C');
   } else {
     strcpy(temp, "--");
@@ -260,6 +278,11 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
   if ((t = dict_find(iter, MESSAGE_KEY_WeatherEnabled))) {
     dirty |= prv_set_bool(&s_cfg.weather, PERSIST_WEATHER, t->value->int32 != 0);
   }
+  if ((t = dict_find(iter, MESSAGE_KEY_WeatherInterval))) {
+    int32_t minutes = t->value->int32;
+    if (minutes <= 0 || minutes > WEATHER_INTERVAL_MAX) minutes = WEATHER_INTERVAL_DEFAULT;
+    dirty |= prv_set_int(&s_cfg.weather_interval, PERSIST_WEATHER_INTERVAL, minutes);
+  }
   if ((t = dict_find(iter, MESSAGE_KEY_Temp))) {
     s_temp = t->value->int32;
     s_temp_time = time(NULL);
@@ -276,7 +299,8 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
 
 static void prv_tick(struct tm *t, TimeUnits changed) {
   time_t now = time(NULL);
-  if (s_cfg.weather && now - s_temp_time >= WEATHER_REFRESH_S && now - s_weather_requested >= WEATHER_REFRESH_S) {
+  time_t refresh = prv_weather_refresh_s();
+  if (s_cfg.weather && now - s_temp_time >= refresh && now - s_weather_requested >= refresh) {
     prv_request_weather();
   }
   layer_mark_dirty(s_canvas);
