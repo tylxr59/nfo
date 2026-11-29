@@ -190,10 +190,18 @@ static int prv_slot(int d) { return prv_mono() ? prv_max_width(0, 9) : s_glyphs[
 void tdf_fit(int max_w, int max_h, int *cw, int *ch) {
   // Tens digit of hours or minutes is 0-5; the ones digit can be anything.
   int chars_wide = (prv_mono() ? prv_max_width(0, 9) : prv_max_width(0, 5)) + prv_max_width(0, 9);
-  int w = 10;
-  while (w > 2 && chars_wide * w > max_w) w--;
-  int h = 2 * w;
-  if (s_rows > 0 && h * s_rows > max_h) h = max_h / s_rows;
+  int w = chars_wide > 0 ? max_w / chars_wide : 10;
+  int h_max = s_rows > 0 ? max_h / s_rows : 2 * w;
+  // Fonts with room to spare grow at the VGA 1:2 cell shape until they reach the width or the
+  // height. The rest fill the width at up to 10 px a cell and squash the height to fit.
+  int grow = w < h_max / 2 ? w : h_max / 2;
+  if (grow >= 10) {
+    w = grow;
+  } else if (w > 10) {
+    w = 10;
+  }
+  if (w < 2) w = 2;
+  int h = 2 * w < h_max ? 2 * w : h_max;
   if (h < 2) h = 2;
   *cw = w;
   *ch = h;

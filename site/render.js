@@ -113,11 +113,13 @@
 
   function fit(font, maxW, maxH, mono) {
     var wide = (mono ? maxWidth(font, 0, 9) : maxWidth(font, 0, 5)) + maxWidth(font, 0, 9);
-    var w = 10;
-    while (w > 2 && wide * w > maxW) w--;
-    var h = 2 * w;
-    if (font.rows > 0 && h * font.rows > maxH) h = idiv(maxH, font.rows);
-    if (h < 2) h = 2;
+    var w = wide > 0 ? idiv(maxW, wide) : 10;
+    var hMax = font.rows > 0 ? idiv(maxH, font.rows) : 2 * w;
+    // As tdf_fit: fonts with room to spare grow at the 1:2 cell shape until they reach the
+    // width or the height; the rest fill the width at up to 10 px a cell and squash to fit.
+    var grow = Math.min(w, idiv(hMax, 2));
+    w = Math.max(2, grow >= 10 ? grow : Math.min(w, 10));
+    var h = Math.max(2, Math.min(2 * w, hMax));
     return { cw: w, ch: h };
   }
 
