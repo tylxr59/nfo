@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Made short fonts like Cybernary, Closed and EMS fill more of the screen. About 300 of the 1,021 variants now draw larger.
+- Added a Weather refresh setting: every 30 minutes, every hour, every 2 hours or every 3 hours. It defaults to every hour, so weather now updates half as often unless you choose 30 minutes.
+- Kept the weather updating when your phone can't get a location fix, using the last place it found you.
+
 ## 0.4.1
 
 - Stopped fetching the weather every time the watchface opens. It now updates only when the last reading is 30 minutes old, which saves phone battery and Bluetooth traffic.
