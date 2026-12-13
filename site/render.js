@@ -11,13 +11,17 @@
   var TIME_X0 = 16, TIME_X1 = 198, TIME_Y0 = 2, TIME_Y1 = 226;
   var RULE_X = 12, STRIP_X = 2, STRIP_Y0 = 4, STRIP_Y1 = 224, STRIP_MIN_GAP = 6;
 
+  // Pack RGBA bytes in native order so the Uint32 view works on either endian.
+  function color(rgb) {
+    return new Uint32Array(new Uint8Array([rgb[0], rgb[1], rgb[2], 255]).buffer)[0];
+  }
   var DOS = [
     [0, 0, 0], [0, 0, 170], [0, 170, 0], [0, 170, 170],
     [170, 0, 0], [170, 0, 170], [170, 85, 0], [170, 170, 170],
     [85, 85, 85], [85, 85, 255], [85, 255, 85], [85, 255, 255],
     [255, 85, 85], [255, 85, 255], [255, 255, 85], [255, 255, 255]
-  ];
-  var DARK = [85, 85, 85], LIGHT = [170, 170, 170], WHITE = [255, 255, 255], BLACK = [0, 0, 0];
+  ].map(color);
+  var DARK = DOS[8], LIGHT = DOS[7], WHITE = DOS[15], BLACK = DOS[0];
   var DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
   var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -33,7 +37,13 @@
     }
     this.b = bytes;
     this.count = u16(bytes, 4);
+    this.planes = u16(bytes, 6);
     this.remapBase = u32(bytes, 8);
+    this.data = u32(bytes, 12 + 8 * this.count);
+    if (!this.planes || this.remapBase !== 12 + 8 * (this.count + this.planes) ||
+        this.remapBase > bytes.length || this.data < this.remapBase || this.data >= bytes.length) {
+      throw new Error('bad font pack tables');
+    }
   }
 
   // LZ-decodes plane `index`; see tools/fonts/build_fontpack.py for the format.
@@ -41,30 +51,37 @@
     var b = this.b;
     var e = 12 + 8 * this.count + 8 * index;
     var off = u32(b, e), packedLen = u16(b, e + 4), rawLen = u16(b, e + 6);
+    if (index >= this.planes || !packedLen || !rawLen || off < this.data || off + packedLen > b.length) {
+      throw new Error('bad plane ' + index);
+    }
     var out = new Uint8Array(rawLen), i = off, end = off + packedLen, o = 0;
     while (o < rawLen && i < end) {
       var flags = b[i++];
       for (var bit = 0; bit < 8 && o < rawLen; bit++) {
         if (flags & (1 << bit)) {
+          if (i + 1 >= end) throw new Error('short match');
           var v = u16(b, i), dist = (v >> 6) + 1, n = (v & 63) + 3;
           i += 2;
-          if (dist > o) throw new Error('bad plane ' + index);
+          if (dist > o || o + n > rawLen) throw new Error('bad plane ' + index);
           while (n-- && o < rawLen) { out[o] = out[o - dist]; o++; }
         } else {
+          if (i >= end) throw new Error('short literal');
           out[o++] = b[i++];
         }
       }
     }
-    if (o !== rawLen) throw new Error('bad plane ' + index);
+    if (o !== rawLen || i !== end) throw new Error('bad plane ' + index);
     return out;
   };
 
   Pack.prototype.variant = function (id) {
+    if (!Number.isInteger(id) || id < 0 || id >= this.count) throw new Error('bad variant ' + id);
     var b = this.b, rec = 12 + 8 * id;
     var plane = this.plane(u16(b, rec));
     var glyphs = [], cells = 0, rows = 0;
     for (var d = 0; d < 10; d++) {
       var g = { w: plane[d * 2], h: plane[d * 2 + 1], offset: cells };
+      if (!g.w || !g.h) throw new Error('bad glyph ' + id);
       cells += g.w * g.h;
       if (g.h > rows) rows = g.h;
       glyphs.push(g);
@@ -74,11 +91,18 @@
     if (chars.length !== cells || attrs.length !== cells) throw new Error('bad variant ' + id);
     var remap = u16(b, rec + 4);
     if (remap !== 0xffff) {
-      var at = this.remapBase + remap, count = Math.min(b[at], 128);
-      for (var i = 0; i < cells; i++) {
-        for (var p = 0; p < count; p++) {
-          if (attrs[i] === b[at + 1 + 2 * p]) { attrs[i] = b[at + 2 + 2 * p]; break; }
-        }
+      var at = this.remapBase + remap, count = b[at++];
+      if (!count || count > 128 || at + 2 * count > this.data) throw new Error('bad remap');
+      var map = new Uint8Array(128);
+      for (var i = 0; i < 128; i++) map[i] = i;
+      for (var p = 0; p < count; p++) {
+        var from = b[at++], to = b[at++];
+        if (from >= 128 || to >= 128 || map[from] !== from) throw new Error('bad remap pair');
+        map[from] = to;
+      }
+      for (i = 0; i < cells; i++) {
+        if (attrs[i] >= 128) throw new Error('bad attribute');
+        attrs[i] = map[attrs[i]];
       }
     }
     return { glyphs: glyphs, chars: chars, attrs: attrs, rows: rows };
@@ -86,18 +110,15 @@
 
   // ------------------------------------------------------------ drawing
 
-  function Frame(vga, f8) {
-    this.px = new Uint8ClampedArray(W * H * 4);
+  function Frame(vga, f8, output) {
+    this.px = output || new Uint8ClampedArray(W * H * 4);
+    this.words = new Uint32Array(this.px.buffer, this.px.byteOffset, W * H);
+    this.words.fill(BLACK);
     this.vga = vga;
     this.f8 = f8;
   }
-  Frame.prototype.set = function (x, y, rgb) {
-    if (x < 0 || x >= W || y < 0 || y >= H) return;
-    var i = (y * W + x) * 4;
-    this.px[i] = rgb[0]; this.px[i + 1] = rgb[1]; this.px[i + 2] = rgb[2]; this.px[i + 3] = 255;
-  };
-  Frame.prototype.fill = function (rgb) {
-    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) this.set(x, y, rgb);
+  Frame.prototype.set = function (x, y, rgba) {
+    if (x >= 0 && x < W && y >= 0 && y < H) this.words[y * W + x] = rgba;
   };
 
   function maxWidth(font, from, to) {
@@ -132,25 +153,45 @@
   function cell(fr, ox, oy, cw, ch, c, attr) {
     var fg = attr & 0x0f, bg = (attr >> 4) & 0x07;
     var blank = c === 0x20 || c === 0x00 || c === 0xff;
-    if (blank && bg === 0) return;
+    if ((!fg || blank) && !bg) return;
+    // Solid and half blocks are rectangles. Measure their corners or fill
+    // contiguous runs. Shade patterns still need absolute pixel coordinates.
+    if (blank || (c >= 0xdb && c <= 0xdf)) {
+      var mx = idiv(cw, 2), my = idiv(ch, 2);
+      if (blank) rect(fr, ox, oy, cw, ch, bg);
+      else if (c === 0xdb) rect(fr, ox, oy, cw, ch, fg);
+      else if (c === 0xdf || c === 0xdc) {
+        rect(fr, ox, oy, cw, my, c === 0xdf ? fg : bg);
+        rect(fr, ox, oy + my, cw, ch - my, c === 0xdf ? bg : fg);
+      } else {
+        rect(fr, ox, oy, mx, ch, c === 0xdd ? fg : bg);
+        rect(fr, ox + mx, oy, cw - mx, ch, c === 0xdd ? bg : fg);
+      }
+      return;
+    }
+    var shaded = c >= 0xb0 && c <= 0xb2;
     for (var py = 0; py < ch; py++) {
+      var bits = shaded ? 0 : fr.vga[c * 16 + idiv(py * 16, ch)];
       for (var px = 0; px < cw; px++) {
-        var x = ox + px, y = oy + py, on;
-        switch (c) {
-          case 0xdb: on = true; break;
-          case 0xdf: on = py < idiv(ch, 2); break;
-          case 0xdc: on = py >= idiv(ch, 2); break;
-          case 0xdd: on = px < idiv(cw, 2); break;
-          case 0xde: on = px >= idiv(cw, 2); break;
-          case 0xb0: on = shade(1, x, y); break;
-          case 0xb1: on = shade(2, x, y); break;
-          case 0xb2: on = shade(3, x, y); break;
-          case 0x20: case 0x00: case 0xff: on = false; break;
-          default: on = (fr.vga[c * 16 + idiv(py * 16, ch)] & (0x80 >> idiv(px * 8, cw))) !== 0;
-        }
+        var x = ox + px, y = oy + py;
+        var on = shaded ? shade(c - 0xaf, x, y) : (bits & (0x80 >> idiv(px * 8, cw)));
         var col = on ? fg : bg;
         if (col) fr.set(x, y, DOS[col]);
       }
+    }
+  }
+
+  function rect(fr, x, y, w, h, col) {
+    if (!col) return;
+    if (!fr.words) {
+      fr.set(x, y);
+      fr.set(x + w - 1, y + h - 1);
+      return;
+    }
+    var left = Math.max(0, x), right = Math.min(W, x + w);
+    if (right <= left) return;
+    for (var r = Math.max(y, 0); r < Math.min(H, y + h); r++) {
+      fr.words.fill(DOS[col], r * W + left, r * W + right);
     }
   }
 
@@ -188,11 +229,24 @@
   // digits could light, so the time never moves.
   function drawField(fr, font, digits, top, size, spacing) {
     var half = idiv(TIME_Y1 - TIME_Y0, 2), mono = spacing !== PROPORTIONAL, ink;
-    if (spacing === MONO) {
-      ink = inkBox(fr, font, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], size.cw, size.ch, true);
-      ink.x1 += maxWidth(font, 0, 9) * size.cw;
-    } else {
-      ink = inkBox(fr, font, [digits], size.cw, size.ch, mono);
+    // One layout per decoded font. Keep only a few recent values, even when
+    // the user cycles through every minute in a thousand previews.
+    var cache = font.layout;
+    if (!cache || cache.spacing !== spacing || cache.vga !== fr.vga ||
+        cache.cw !== size.cw || cache.ch !== size.ch) {
+      cache = font.layout = { spacing: spacing, vga: fr.vga, cw: size.cw, ch: size.ch, boxes: new Map() };
+    }
+    var key = spacing === MONO ? '*' : digits;
+    ink = cache.boxes.get(key);
+    if (!ink) {
+      if (spacing === MONO) {
+        ink = inkBox(fr, font, ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'], size.cw, size.ch, true);
+        ink.x1 += maxWidth(font, 0, 9) * size.cw;
+      } else {
+        ink = inkBox(fr, font, [digits], size.cw, size.ch, mono);
+      }
+      if (cache.boxes.size >= 8) cache.boxes.clear();
+      cache.boxes.set(key, ink);
     }
     if (ink.x1 < ink.x0) return;
     var x = TIME_X0 + idiv(TIME_X1 - TIME_X0 - (ink.x1 - ink.x0 + 1), 2) - ink.x0;
@@ -238,10 +292,9 @@
   }
 
   // Renders one watch face. opts: { hh: '08', mm: '32', spacing: 0, stats: {...} }
-  // Returns RGBA pixels, 200 x 228.
-  function renderFace(font, vga, f8, opts) {
-    var fr = new Frame(vga, f8);
-    fr.fill(BLACK);
+  // Returns RGBA pixels, 200 x 228. Optional output is an aligned Uint8ClampedArray.
+  function renderFace(font, vga, f8, opts, output) {
+    var fr = new Frame(vga, f8, output);
     var half = idiv(TIME_Y1 - TIME_Y0, 2);
     var spacing = opts.spacing || PROPORTIONAL;
     var size = fit(font, TIME_X1 - TIME_X0, half - 2, spacing !== PROPORTIONAL);

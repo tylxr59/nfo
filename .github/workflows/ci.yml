@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '24 9 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: [pinned, latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-pbw
+        with:
+          toolchain: ${{ matrix.toolchain }}
+      - run: npm run site
+      - run: npm test
+      - name: Check generated previews
+        run: |
+          npm run screenshots
+          git diff --exit-code -- assets

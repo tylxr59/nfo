@@ -5,19 +5,20 @@ static uint8_t *s_vga;
 static uint8_t *s_f8;
 static BitFont s_font8;
 
-static uint8_t *prv_load(uint32_t resource_id) {
+static uint8_t *prv_load(uint32_t resource_id, size_t size) {
   ResHandle h = resource_get_handle(resource_id);
-  size_t size = resource_size(h);
+  if (!h || resource_size(h) != size) return NULL;
   uint8_t *buf = malloc(size);
-  if (buf) {
-    resource_load(h, buf, size);
+  if (buf && resource_load(h, buf, size) != size) {
+    free(buf);
+    return NULL;
   }
   return buf;
 }
 
 bool text_init(void) {
-  s_vga = prv_load(RESOURCE_ID_CP437_8X16);
-  s_f8 = prv_load(RESOURCE_ID_CP437_8X8);
+  s_vga = prv_load(RESOURCE_ID_CP437_8X16, 256 * 16);
+  s_f8 = prv_load(RESOURCE_ID_CP437_8X8, 256 * 8);
   s_font8 = (BitFont){ .data = s_f8, .height = 8, .advance = 8 };
   return s_vga && s_f8;
 }
@@ -26,6 +27,7 @@ void text_deinit(void) {
   free(s_vga);
   free(s_f8);
   s_vga = s_f8 = NULL;
+  s_font8.data = NULL;
 }
 
 const BitFont *text_font_8x8(void) { return &s_font8; }

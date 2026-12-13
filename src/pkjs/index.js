@@ -4,12 +4,11 @@ var fonts = require('./fonts');
 
 var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
 
-var WEATHER_TIMEOUT_MS = 20000;
-var WEATHER_INTERVAL_DEFAULT = 60;  // minutes; matches WEATHER_INTERVAL_DEFAULT on the watch
-var WEATHER_SENT_KEY = 'nfo-weather-sent';
-var WEATHER_BUSY_MS = 60000;  // longest a fetch can take: location (15 s) plus the request (20 s)
-var weatherBusySince = 0;
-var LOCATION_KEY = 'nfo-last-location';  // last good fix, used when the phone can't get one
+var weather = require('./weather');
+var WEATHER_INTERVAL_DEFAULT = 60;
+var syncing = true;  // defer requests until ready has sent the initial settings
+var missingReading = false;
+var refreshPending = false;
 
 function loadSettings() {
   try {
@@ -61,112 +60,54 @@ function settingsMessage(s) {
   };
 }
 
-function send(dict, label) {
-  Pebble.sendAppMessage(dict, function() {}, function(e) {
-    console.log('nfo: send ' + label + ' failed: ' + JSON.stringify(e && e.error));
-  });
-}
-
 function weatherInterval(s) {
   var m = int(s.WeatherInterval, WEATHER_INTERVAL_DEFAULT);
   return m > 0 && m <= 180 ? m : WEATHER_INTERVAL_DEFAULT;
 }
 
-function weatherIsFresh() {
-  var sent = parseInt(localStorage.getItem(WEATHER_SENT_KEY), 10);
-  return !isNaN(sent) && Date.now() - sent < weatherInterval(loadSettings()) * 60 * 1000;
-}
-
-function lastLocation() {
-  try {
-    var l = JSON.parse(localStorage.getItem(LOCATION_KEY));
-    return l && l.lat !== undefined && l.lon !== undefined ? l : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-// One fetch at a time: the watch's request and a settings save can arrive together. The busy
-// flag expires on its own in case a callback never fires.
-function fetchWeather() {
+function refreshWeather() {
+  if (syncing || !refreshPending) return;
+  refreshPending = false;
   var s = loadSettings();
-  if (!bool(s.WeatherEnabled, true) || Date.now() - weatherBusySince < WEATHER_BUSY_MS) return;
-  var fahrenheit = int(s.TempUnit, 0) === 1;
-  weatherBusySince = Date.now();
-  function finish() { weatherBusySince = 0; }
-
-  function request(lat, lon) {
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat +
-      '&longitude=' + lon +
-      '&current=temperature_2m' + (fahrenheit ? '&temperature_unit=fahrenheit' : '');
-    var req = new XMLHttpRequest();
-    var done = false;
-    var timer = setTimeout(function() {
-      if (done) return;
-      done = true;
-      try { req.abort(); } catch (e) {}
-      finish();
-      console.log('nfo: weather timeout');
-    }, WEATHER_TIMEOUT_MS);
-    req.onload = function() {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      finish();
-      if (req.status < 200 || req.status >= 300) {
-        console.log('nfo: weather HTTP ' + req.status);
-        return;
-      }
-      try {
-        var t = JSON.parse(req.responseText).current.temperature_2m;
-        Pebble.sendAppMessage({ Temp: Math.round(t) }, function() {
-          localStorage.setItem(WEATHER_SENT_KEY, String(Date.now()));
-        }, function(e) {
-          console.log('nfo: send weather failed: ' + JSON.stringify(e && e.error));
-        });
-      } catch (e) {
-        console.log('nfo: weather parse error ' + e);
-      }
-    };
-    req.onerror = function() {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      finish();
-      console.log('nfo: weather network error');
-    };
-    req.open('GET', url, true);
-    req.send();
-  }
-
-  navigator.geolocation.getCurrentPosition(function(pos) {
-    var lat = pos.coords.latitude.toFixed(2), lon = pos.coords.longitude.toFixed(2);
-    localStorage.setItem(LOCATION_KEY, JSON.stringify({ lat: lat, lon: lon }));
-    request(lat, lon);
-  }, function(err) {
-    console.log('nfo: location error ' + (err && err.message));
-    var last = lastLocation();
-    if (!last) {
-      finish();
-      return;
-    }
-    console.log('nfo: using last known location');
-    request(last.lat, last.lon);
-  }, { timeout: 15000, maximumAge: 10 * 60 * 1000 });
+  if (bool(s.WeatherEnabled, true)) weather.refresh(weatherInterval(s), missingReading);
+  missingReading = false;
 }
 
-// The face restarts whenever you come back to it, so only fetch weather here if the last
-// reading is old. Otherwise the watch asks for it when its reading is one refresh interval old.
+function syncSettings(previous) {
+  var settings = settingsMessage(loadSettings());
+  if (!settings.WeatherEnabled) {
+    weather.reset();
+    refreshPending = missingReading = false;
+  } else if (!previous || !bool(previous.WeatherEnabled, true) ||
+             weatherInterval(previous) !== settings.WeatherInterval) {
+    refreshPending = true;
+  }
+  // Only the most recent save can start a fetch. Coalesce watch requests during sync.
+  syncing = settings;
+  function complete() {
+    if (syncing !== settings) return;
+    syncing = false;
+    refreshWeather();
+  }
+  Pebble.sendAppMessage(settings, complete, function() {
+    console.log('nfo: settings delivery failed');
+    if (syncing === settings) syncing = false;
+  });
+}
+
 Pebble.addEventListener('ready', function() {
   migrateSettings();
-  send(settingsMessage(loadSettings()), 'settings');
-  if (!weatherIsFresh()) setTimeout(fetchWeather, 1500);
+  syncSettings();
 });
 
 Pebble.addEventListener('appmessage', function(e) {
   var p = (e && e.payload) || {};
-  if (p.WeatherReq !== undefined || p[String(require('message_keys').WeatherReq)] !== undefined) {
-    fetchWeather();
+  var request = p.WeatherReq;
+  if (request === undefined) request = p[require('message_keys').WeatherReq];
+  if (request !== undefined) {
+    refreshPending = true;
+    missingReading = missingReading || request === 2;
+    refreshWeather();
   }
 });
 
@@ -177,7 +118,7 @@ Pebble.addEventListener('showConfiguration', function() {
 
 Pebble.addEventListener('webviewclosed', function(e) {
   if (!e || !e.response) return;
+  var previous = loadSettings();
   clay.getSettings(e.response, false);  // stores flattened values in localStorage 'clay-settings'
-  send(settingsMessage(loadSettings()), 'settings');
-  setTimeout(fetchWeather, 1500);
+  syncSettings(previous);
 });

@@ -27,27 +27,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ env.RELEASE_TAG }}
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Install Pebble SDK
-        run: |
-          uv tool install pebble-tool
-          pebble sdk install latest
-          pebble --version
-
-      - name: Install dependencies
-        run: npm ci
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Verify release tag
         run: |
@@ -56,10 +36,15 @@ jobs:
           PACKAGE_VERSION="$(node -p "require('./package.json').version")"
           test "$RELEASE_TAG" = "v$PACKAGE_VERSION"
 
-      - name: Build PBW
-        run: |
-          npm run build --if-present
-          if ! compgen -G "build/*.pbw" >/dev/null; then pebble build; fi
+      # Older tags predate the build action and test suite. Keep their source
+      # intact and get the build tooling from the commit running this workflow.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .release-tools
+          sparse-checkout: .github/actions/build-pbw
+      - uses: ./.release-tools/.github/actions/build-pbw
+      - run: npm run test --if-present
 
       - name: Upload PBW artifact
         uses: actions/upload-artifact@v7

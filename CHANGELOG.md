@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Sped up watchface redraws and font gallery previews while keeping all 1,021 variants and your saved settings.
+- Fixed temperature unit changes so the current reading converts immediately. After updating, the watch fetches a fresh reading once.
+- Stopped requesting your location when you change the font, clock or digit spacing. Turning weather off or denying location access clears the saved location. Temporary GPS failures can reuse a fix less than 24 hours old.
+- Added retries after failed weather updates and stopped missing readings from appearing as zero degrees.
+
 ## 0.5.0
 
 - Made short fonts like Cybernary, Closed and EMS fill more of the screen. About 300 of the 1,021 variants now draw larger.

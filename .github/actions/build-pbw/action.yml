@@ -1,0 +1,35 @@
+name: Build and check PBW
+description: Build with the release toolchain or check compatibility with upstream.
+inputs:
+  toolchain:
+    description: pinned or latest
+    default: pinned
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "22"
+        cache: npm
+    - name: Install Pebble tools
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        curl -LsSf https://astral.sh/uv/install.sh | sh
+        export PATH="$HOME/.local/bin:$PATH"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        case "$TOOLCHAIN" in
+          pinned) tool=pebble-tool==5.3.0; sdk=4.44 ;;
+          latest) tool=pebble-tool; sdk=latest ;;
+          *) exit 1 ;;
+        esac
+        uv tool install "$tool"
+        pebble sdk install "$sdk"
+        pebble --version
+    - name: Build watchface
+      shell: bash
+      run: |
+        npm ci
+        npm run build
+        python3 "$GITHUB_ACTION_PATH/check-pbw.py"

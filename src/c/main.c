@@ -25,11 +25,12 @@ enum {
   PERSIST_TEMP_UNIT,
   PERSIST_WEATHER,
   PERSIST_TAG,  // retired (tag line removed in 0.2.0); kept so later keys keep their numbers
-  PERSIST_TEMP,
+  PERSIST_TEMP,  // retired, legacy readings have no reliable unit
   PERSIST_TEMP_TIME,
   PERSIST_MONO,     // retired after 0.3.2 (a bool); read once to migrate to PERSIST_SPACING
   PERSIST_SPACING,
   PERSIST_WEATHER_INTERVAL,
+  PERSIST_TEMP_DECI_C,
 };
 
 typedef struct {
@@ -37,7 +38,7 @@ typedef struct {
   uint8_t clock_mode;    // 0 follow watch, 1 12h, 2 24h
   bool leading_zero;
   uint8_t spacing;       // TdfSpacing
-  uint8_t temp_unit;     // 0 C, 1 F (conversion is done on the phone)
+  uint8_t temp_unit;     // 0 C, 1 F
   bool weather;
   uint8_t weather_interval;  // minutes between weather refreshes
 } Config;
@@ -45,9 +46,10 @@ typedef struct {
 static Window *s_window;
 static Layer *s_canvas;
 static Config s_cfg;
-static int16_t s_temp;
+static int16_t s_deci_c;
 static time_t s_temp_time;
 static time_t s_weather_requested;
+static int s_retry_minutes;
 static BatteryChargeState s_batt;
 static int s_cw, s_ch;
 
@@ -72,16 +74,18 @@ static void prv_load_config(void) {
   if (s_cfg.weather_interval == 0 || s_cfg.weather_interval > WEATHER_INTERVAL_MAX) {
     s_cfg.weather_interval = WEATHER_INTERVAL_DEFAULT;
   }
-  if (persist_exists(PERSIST_TEMP_TIME)) {
-    s_temp = persist_read_int(PERSIST_TEMP);
-    s_temp_time = persist_read_int(PERSIST_TEMP_TIME);
+  // Older versions could change the unit without changing the cached value.
+  // Refresh those readings once instead of guessing the original unit.
+  if (persist_exists(PERSIST_TEMP_DECI_C) && persist_exists(PERSIST_TEMP_TIME)) {
+    int32_t value = persist_read_int(PERSIST_TEMP_DECI_C);
+    if (value >= -1000 && value <= 1000) {
+      s_deci_c = value;
+      s_temp_time = persist_read_int(PERSIST_TEMP_TIME);
+    }
   }
 }
 
-static void prv_apply_font(void) {
-  if (!tdf_load(s_cfg.font_id) && !tdf_loaded() && !tdf_load(DEFAULT_FONT_ID)) {
-    tdf_load(0);
-  }
+static void prv_fit_font(void) {
   tdf_set_spacing(s_cfg.spacing);
   int half = (TIME_Y1 - TIME_Y0) / 2;
   tdf_fit(TIME_X1 - TIME_X0, half - 2, &s_cw, &s_ch);
@@ -95,6 +99,16 @@ static time_t prv_weather_refresh_s(void) {
 static time_t prv_weather_stale_s(void) {
   time_t s = 3 * prv_weather_refresh_s();
   return s > WEATHER_STALE_MIN_S ? s : WEATHER_STALE_MIN_S;
+}
+
+static bool prv_recent(time_t now, time_t stamp, int seconds) {
+  return stamp > 0 && stamp <= now && now - stamp < seconds;
+}
+
+static int prv_temperature(int deci_c, bool fahrenheit) {
+  // Round only once, with ties away from zero in both units.
+  int n = fahrenheit ? deci_c * 9 + 1600 : deci_c * 5;
+  return (n < 0 ? n - 25 : n + 25) / 50;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -133,8 +147,9 @@ static void prv_draw_strip(struct tm *t) {
   snprintf(batt, sizeof(batt), "%d%%%s", s_batt.charge_percent, s_batt.is_charging ? "+" : "");
 
   time_t now = time(NULL);
-  if (s_cfg.weather && s_temp_time && now - s_temp_time < prv_weather_stale_s()) {
-    snprintf(temp, sizeof(temp), "%d\xF8%c", s_temp, s_cfg.temp_unit ? 'F' : 'C');
+  if (s_cfg.weather && prv_recent(now, s_temp_time, prv_weather_stale_s())) {
+    int value = prv_temperature(s_deci_c, s_cfg.temp_unit);
+    snprintf(temp, sizeof(temp), "%d\xF8%c", value, s_cfg.temp_unit ? 'F' : 'C');
   } else {
     strcpy(temp, "--");
   }
@@ -216,18 +231,28 @@ static void prv_canvas_update(Layer *layer, GContext *ctx) {
 
 // ---------------------------------------------------------------- phone
 
-static void prv_request_weather(void) {
-  if (!s_cfg.weather || !connection_service_peek_pebble_app_connection()) {
-    return;
-  }
+static void prv_outbox_failed(DictionaryIterator *iter, AppMessageResult reason, void *context) {
+  s_weather_requested = time(NULL);
+  s_retry_minutes = 5;
+}
+
+static void prv_request_weather(time_t now) {
+  if (!s_cfg.weather || prv_recent(now, s_temp_time, prv_weather_refresh_s()) ||
+      prv_recent(now, s_weather_requested, s_retry_minutes * 60) ||
+      !connection_service_peek_pebble_app_connection()) return;
+
+  // A successful outbox send does not mean GPS or HTTP succeeded. Retry until
+  // the reading arrives, with the phone enforcing backoff across face restarts.
+  s_weather_requested = now;
+  s_retry_minutes = s_retry_minutes ? s_retry_minutes * 2 : 5;
+  if (s_retry_minutes > s_cfg.weather_interval) s_retry_minutes = s_cfg.weather_interval;
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) != APP_MSG_OK) {
+    s_retry_minutes = 5;
     return;
   }
-  dict_write_uint8(iter, MESSAGE_KEY_WeatherReq, 1);
-  if (app_message_outbox_send() == APP_MSG_OK) {
-    s_weather_requested = time(NULL);
-  }
+  dict_write_uint8(iter, MESSAGE_KEY_WeatherReq, !s_temp_time || now < s_temp_time ? 2 : 1);
+  if (app_message_outbox_send() != APP_MSG_OK) s_retry_minutes = 5;
 }
 
 // The phone resends every setting each time the face starts; only write what changed, to spare
@@ -248,14 +273,13 @@ static bool prv_set_bool(bool *field, uint32_t key, bool value) {
 
 static void prv_inbox(DictionaryIterator *iter, void *context) {
   Tuple *t;
-  bool dirty = false;
+  bool dirty = false, refit = false;
   if ((t = dict_find(iter, MESSAGE_KEY_FontId))) {
-    uint16_t id = (uint16_t)t->value->int32;
-    if (id != s_cfg.font_id || !tdf_loaded()) {
+    int32_t id = t->value->int32;
+    if (id >= 0 && id < FONTPACK_VARIANTS && (id != s_cfg.font_id || !tdf_loaded()) && tdf_load(id)) {
       s_cfg.font_id = id;
       persist_write_int(PERSIST_FONT, id);
-      prv_apply_font();
-      dirty = true;
+      refit = true;
     }
   }
   if ((t = dict_find(iter, MESSAGE_KEY_ClockMode))) {
@@ -268,25 +292,36 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
     uint8_t spacing = t->value->int32;
     if (spacing > TDF_MONO_CENTRED) spacing = TDF_PROPORTIONAL;
     if (prv_set_int(&s_cfg.spacing, PERSIST_SPACING, spacing)) {
-      prv_apply_font();
-      dirty = true;
+      refit = true;
     }
+  }
+  if (refit) {
+    prv_fit_font();
+    dirty = true;
   }
   if ((t = dict_find(iter, MESSAGE_KEY_TempUnit))) {
     dirty |= prv_set_int(&s_cfg.temp_unit, PERSIST_TEMP_UNIT, t->value->int32);
   }
   if ((t = dict_find(iter, MESSAGE_KEY_WeatherEnabled))) {
-    dirty |= prv_set_bool(&s_cfg.weather, PERSIST_WEATHER, t->value->int32 != 0);
+    if (prv_set_bool(&s_cfg.weather, PERSIST_WEATHER, t->value->int32 != 0)) {
+      s_retry_minutes = 0;
+      dirty = true;
+    }
   }
   if ((t = dict_find(iter, MESSAGE_KEY_WeatherInterval))) {
     int32_t minutes = t->value->int32;
     if (minutes <= 0 || minutes > WEATHER_INTERVAL_MAX) minutes = WEATHER_INTERVAL_DEFAULT;
-    dirty |= prv_set_int(&s_cfg.weather_interval, PERSIST_WEATHER_INTERVAL, minutes);
+    if (prv_set_int(&s_cfg.weather_interval, PERSIST_WEATHER_INTERVAL, minutes)) {
+      s_retry_minutes = 0;
+      dirty = true;
+    }
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_Temp))) {
-    s_temp = t->value->int32;
+  if (s_cfg.weather && (t = dict_find(iter, MESSAGE_KEY_TempDeciC)) &&
+      t->value->int32 >= -1000 && t->value->int32 <= 1000) {
+    s_deci_c = t->value->int32;
     s_temp_time = time(NULL);
-    persist_write_int(PERSIST_TEMP, s_temp);
+    s_retry_minutes = 0;
+    persist_write_int(PERSIST_TEMP_DECI_C, s_deci_c);
     persist_write_int(PERSIST_TEMP_TIME, s_temp_time);
     dirty = true;
   }
@@ -298,15 +333,12 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
 // ---------------------------------------------------------------- events
 
 static void prv_tick(struct tm *t, TimeUnits changed) {
-  time_t now = time(NULL);
-  time_t refresh = prv_weather_refresh_s();
-  if (s_cfg.weather && now - s_temp_time >= refresh && now - s_weather_requested >= refresh) {
-    prv_request_weather();
-  }
+  prv_request_weather(time(NULL));
   layer_mark_dirty(s_canvas);
 }
 
 static void prv_battery(BatteryChargeState state) {
+  if (s_batt.charge_percent == state.charge_percent && s_batt.is_charging == state.is_charging) return;
   s_batt = state;
   layer_mark_dirty(s_canvas);
 }
@@ -325,7 +357,14 @@ static void prv_window_unload(Window *window) {
 static void prv_init(void) {
   text_init();
   prv_load_config();
-  prv_apply_font();
+  if (!tdf_load(s_cfg.font_id)) {
+    s_cfg.font_id = DEFAULT_FONT_ID;
+    if (!tdf_load(DEFAULT_FONT_ID)) {
+      s_cfg.font_id = 0;
+      tdf_load(0);
+    }
+  }
+  prv_fit_font();
   s_batt = battery_state_service_peek();
 
   s_window = window_create();
@@ -336,11 +375,12 @@ static void prv_init(void) {
   });
   window_stack_push(s_window, false);
 
+  app_message_register_inbox_received(prv_inbox);
+  app_message_register_outbox_failed(prv_outbox_failed);
+  app_message_open(256, 64);
+
   tick_timer_service_subscribe(MINUTE_UNIT, prv_tick);
   battery_state_service_subscribe(prv_battery);
-
-  app_message_register_inbox_received(prv_inbox);
-  app_message_open(256, 64);
 }
 
 static void prv_deinit(void) {
@@ -355,4 +395,5 @@ int main(void) {
   prv_init();
   app_event_loop();
   prv_deinit();
+  return 0;
 }

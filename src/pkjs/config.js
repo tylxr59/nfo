@@ -85,7 +85,7 @@ module.exports = [
         type: 'toggle',
         messageKey: 'WeatherEnabled',
         label: 'Weather',
-        description: 'Uses your phone location and Open-Meteo.',
+        description: 'Uses your phone location and Open-Meteo. If GPS temporarily fails, a fix less than 24 hours old can be reused. Turning weather off clears the saved location.',
         defaultValue: true
       },
       {

@@ -40,12 +40,20 @@ Open the watchface settings in the Pebble app to customize:
 - **Font:** Pick any of the 244 bundled fonts and their original DOS colour variants (grouped by family).
 - **Clock and leading zero:** Follow the watch's 12/24-hour setting or force either, with an optional leading zero (`08` vs `8`).
 - **Digit spacing:** Choose **Proportional** (each digit keeps its width, centred), **Monospaced** (fixed width so the time never shifts), or **Monospaced, centred**.
-- **Weather:** Toggle weather, pick Celsius or Fahrenheit, and set the refresh interval (30 minutes to 3 hours; falls back to the last known location if GPS is unavailable and shows `--` after three missed refreshes). Battery shows `+` while charging.
+- **Weather:** Toggle weather, pick Celsius or Fahrenheit, and set the refresh interval from 30 minutes to 3 hours. Unit changes use the current reading immediately. The watch shows `--` after three missed intervals or three hours, whichever is longer. Battery shows `+` while charging.
+
+Weather sends coordinates rounded to two decimal places to Open-Meteo. If GPS temporarily fails, the phone can reuse a fix less than 24 hours old. Turning weather off or receiving a location permission denial clears the saved fix. Failed requests retry with increasing delays starting at five minutes.
 
 ## Troubleshooting
 
 - **Weather shows `--`:** Confirm weather is enabled in settings, the Pebble app has location permission, and your phone is connected.
 - **Settings didn't stick:** Reopen the settings page and tap Save while the watch is connected.
+
+## Development checks
+
+Run `npm ci` and `npm test` with Node.js 22 or later and Clang with AddressSanitizer and UndefinedBehaviorSanitizer. Set `CC` to use another compiler with these sanitizers. The tests mock the phone and compile the watch renderer on the host to compare its pixels against the gallery. They need no Pebble SDK or network connection.
+
+Use `npm run build` with your local Pebble SDK. After changing message keys, run `npm run clean` first. Releases use pebble-tool 5.3.0 and SDK 4.44. CI checks that combination and the latest available toolchain on pushes, pull requests and a weekly schedule.
 
 ## Acknowledgements and license
 

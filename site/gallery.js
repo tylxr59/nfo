@@ -17,8 +17,10 @@
 
   var state = { hh: '08', mm: '32', spacing: 0 };
   var stats = R.statsFor(new Date(), '87%', '7\xf8C');
-  var cache = {};       // id -> decoded variant
-  var cards = [];       // { el, canvas, id, name, family, drawn }
+  var cache = {};
+  var cards = [];
+  // putImageData copies synchronously, so all previews can share one buffer.
+  var image = new ImageData(R.W, R.H);
 
   function variant(id) {
     return cache[id] || (cache[id] = pack.variant(id));
@@ -29,9 +31,10 @@
       card.canvas.width = R.W;
       card.canvas.height = R.H;
     }
-    var px = R.renderFace(variant(card.id), vga, f8, { hh: state.hh, mm: state.mm, spacing: state.spacing, stats: stats });
-    var ctx = card.canvas.getContext('2d');
-    ctx.putImageData(new ImageData(px, R.W, R.H), 0, 0);
+    R.renderFace(variant(card.id), vga, f8, {
+      hh: state.hh, mm: state.mm, spacing: state.spacing, stats: stats
+    }, image.data);
+    card.canvas.getContext('2d').putImageData(image, 0, 0);
     card.drawn = key();
   }
 
@@ -44,25 +47,36 @@
       var card = e.target._card;
       if (e.isIntersecting) {
         visible.add(card);
-        if (card.drawn !== key()) draw(card);
+        redraw();
       } else {
         // Free the canvas memory of cards far off screen; there are over a thousand of them.
         visible.delete(card);
-        card.canvas.width = card.canvas.height = 0;
+        if (card.canvas.width) card.canvas.width = card.canvas.height = 0;
         card.drawn = null;
       }
     });
   }, { rootMargin: '400px 0px' }) : null;
 
+  // Coalesce control changes and split large batches across animation frames.
+  var pending = false;
   function redraw() {
-    if (!io) { cards.forEach(draw); return; }
-    visible.forEach(function (card) { if (card.drawn !== key()) draw(card); });
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function () {
+      pending = false;
+      var stop = performance.now() + 8, current = key();
+      (io ? visible : cards).forEach(function (card) {
+        if (pending || card.el.hidden || card.drawn === current) return;
+        draw(card);
+        if (performance.now() >= stop) redraw();
+      });
+    });
   }
 
   // ------------------------------------------------------------ build the page
 
   var main = document.getElementById('families');
-  var total = 0;
+  var fragment = document.createDocumentFragment();
   fonts.families.forEach(function (fam) {
     var section = document.createElement('section');
     section.className = 'family';
@@ -78,14 +92,12 @@
     section._cards = [];
 
     fam.variants.forEach(function (v) {
-      total++;
       var el = document.createElement('button');
       el.type = 'button';
       el.className = 'card';
       el.title = 'Copy "' + v.name + '"';
       var canvas = document.createElement('canvas');
-      canvas.width = R.W;
-      canvas.height = R.H;
+      canvas.width = canvas.height = 0;
       canvas.setAttribute('role', 'img');
       canvas.setAttribute('aria-label', v.name + ' preview');
       var name = document.createElement('span');
@@ -101,29 +113,35 @@
       el.appendChild(name);
       grid.appendChild(el);
 
-      var card = { el: el, canvas: canvas, id: v.id, name: v.name, family: fam.family, drawn: null, tag: tag, section: section };
+      var card = {
+        el: el, canvas: canvas, id: v.id, name: v.name, drawn: null, tag: tag,
+        search: (v.name + '\n' + fam.family).toLowerCase()
+      };
       el._card = card;
       cards.push(card);
       section._cards.push(card);
       if (io) io.observe(el);
-
-      el.addEventListener('click', function () {
-        if (!navigator.clipboard) return;
-        navigator.clipboard.writeText(v.name).then(function () {
-          el.classList.add('copied');
-          tag.textContent = 'copied';
-          setTimeout(function () {
-            el.classList.remove('copied');
-            tag.textContent = v.id === fonts.defaultId ? 'default' : '';
-          }, 1200);
-        });
-      });
     });
-    main.appendChild(section);
+    fragment.appendChild(section);
+  });
+  main.appendChild(fragment);
+  main.addEventListener('click', function (event) {
+    var button = event.target.closest('.card');
+    if (!button || !navigator.clipboard) return;
+    var card = button._card;
+    navigator.clipboard.writeText(card.name).then(function () {
+      button.classList.add('copied');
+      card.tag.textContent = 'copied';
+      clearTimeout(card.timer);
+      card.timer = setTimeout(function () {
+        button.classList.remove('copied');
+        card.tag.textContent = card.id === fonts.defaultId ? 'default' : '';
+      }, 1200);
+    }).catch(function () { /* Browser may disallow clipboard writes. */ });
   });
   document.getElementById('count').textContent =
-    fonts.families.length + ' fonts · ' + total + ' colour variants · click a preview to copy its name';
-  if (!io) cards.forEach(draw);
+    fonts.families.length + ' fonts · ' + cards.length + ' colour variants · click a preview to copy its name';
+  if (!io) redraw();
 
   // ------------------------------------------------------------ controls
 
@@ -161,19 +179,27 @@
     redraw();
   });
 
+  var filtering = false;
   queryInput.addEventListener('input', function () {
+    if (!filtering) requestAnimationFrame(filter);
+    filtering = true;
+  });
+
+  function filter() {
+    filtering = false;
     var q = queryInput.value.trim().toLowerCase();
     var any = false;
     Array.prototype.forEach.call(main.children, function (section) {
       var shown = 0;
       section._cards.forEach(function (c) {
-        var hit = !q || c.name.toLowerCase().indexOf(q) !== -1 || c.family.toLowerCase().indexOf(q) !== -1;
-        c.el.hidden = !hit;
+        var hit = c.search.indexOf(q) !== -1;
+        if (c.el.hidden === hit) c.el.hidden = !hit;
         if (hit) shown++;
       });
-      section.hidden = shown === 0;
+      if (section.hidden !== (shown === 0)) section.hidden = shown === 0;
       if (shown) any = true;
     });
     document.getElementById('empty').hidden = any;
-  });
+    redraw();
+  }
 })();
