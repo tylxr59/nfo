@@ -14,9 +14,9 @@
 #define STRIP_Y0 4
 #define STRIP_Y1 224
 
-#define WEATHER_INTERVAL_DEFAULT 60  // minutes
-#define WEATHER_INTERVAL_MAX 180
-#define WEATHER_STALE_MIN_S (3 * 60 * 60)
+// The phone pushes new readings. Ask for one only when they stop arriving.
+#define WEATHER_REFRESH_MIN 60
+#define WEATHER_STALE_S (3 * 60 * 60)
 
 enum {
   PERSIST_FONT = 1,
@@ -29,7 +29,7 @@ enum {
   PERSIST_TEMP_TIME,
   PERSIST_MONO,     // retired after 0.3.2 (a bool); read once to migrate to PERSIST_SPACING
   PERSIST_SPACING,
-  PERSIST_WEATHER_INTERVAL,
+  PERSIST_WEATHER_INTERVAL,  // retired after 0.6.0, the Pebble app decides when to fetch
   PERSIST_TEMP_DECI_C,
 };
 
@@ -40,7 +40,6 @@ typedef struct {
   uint8_t spacing;       // TdfSpacing
   uint8_t temp_unit;     // 0 C, 1 F
   bool weather;
-  uint8_t weather_interval;  // minutes between weather refreshes
 } Config;
 
 static Window *s_window;
@@ -69,11 +68,6 @@ static void prv_load_config(void) {
   if (s_cfg.spacing > TDF_MONO_CENTRED) s_cfg.spacing = TDF_PROPORTIONAL;
   s_cfg.temp_unit = persist_exists(PERSIST_TEMP_UNIT) ? persist_read_int(PERSIST_TEMP_UNIT) : 0;
   s_cfg.weather = persist_exists(PERSIST_WEATHER) ? persist_read_bool(PERSIST_WEATHER) : true;
-  s_cfg.weather_interval = persist_exists(PERSIST_WEATHER_INTERVAL)
-    ? persist_read_int(PERSIST_WEATHER_INTERVAL) : WEATHER_INTERVAL_DEFAULT;
-  if (s_cfg.weather_interval == 0 || s_cfg.weather_interval > WEATHER_INTERVAL_MAX) {
-    s_cfg.weather_interval = WEATHER_INTERVAL_DEFAULT;
-  }
   // Older versions could change the unit without changing the cached value.
   // Refresh those readings once instead of guessing the original unit.
   if (persist_exists(PERSIST_TEMP_DECI_C) && persist_exists(PERSIST_TEMP_TIME)) {
@@ -89,16 +83,6 @@ static void prv_fit_font(void) {
   tdf_set_spacing(s_cfg.spacing);
   int half = (TIME_Y1 - TIME_Y0) / 2;
   tdf_fit(TIME_X1 - TIME_X0, half - 2, &s_cw, &s_ch);
-}
-
-static time_t prv_weather_refresh_s(void) {
-  return s_cfg.weather_interval * 60;
-}
-
-// A reading counts as stale after three missed refreshes, and never sooner than three hours.
-static time_t prv_weather_stale_s(void) {
-  time_t s = 3 * prv_weather_refresh_s();
-  return s > WEATHER_STALE_MIN_S ? s : WEATHER_STALE_MIN_S;
 }
 
 static bool prv_recent(time_t now, time_t stamp, int seconds) {
@@ -147,7 +131,7 @@ static void prv_draw_strip(struct tm *t) {
   snprintf(batt, sizeof(batt), "%d%%%s", s_batt.charge_percent, s_batt.is_charging ? "+" : "");
 
   time_t now = time(NULL);
-  if (s_cfg.weather && prv_recent(now, s_temp_time, prv_weather_stale_s())) {
+  if (s_cfg.weather && prv_recent(now, s_temp_time, WEATHER_STALE_S)) {
     int value = prv_temperature(s_deci_c, s_cfg.temp_unit);
     snprintf(temp, sizeof(temp), "%d\xF8%c", value, s_cfg.temp_unit ? 'F' : 'C');
   } else {
@@ -237,21 +221,21 @@ static void prv_outbox_failed(DictionaryIterator *iter, AppMessageResult reason,
 }
 
 static void prv_request_weather(time_t now) {
-  if (!s_cfg.weather || prv_recent(now, s_temp_time, prv_weather_refresh_s()) ||
+  if (!s_cfg.weather || prv_recent(now, s_temp_time, WEATHER_REFRESH_MIN * 60) ||
       prv_recent(now, s_weather_requested, s_retry_minutes * 60) ||
       !connection_service_peek_pebble_app_connection()) return;
 
-  // A successful outbox send does not mean GPS or HTTP succeeded. Retry until
-  // the reading arrives, with the phone enforcing backoff across face restarts.
+  // A successful outbox send does not mean the phone has a reading. Retry with
+  // backoff until one arrives.
   s_weather_requested = now;
   s_retry_minutes = s_retry_minutes ? s_retry_minutes * 2 : 5;
-  if (s_retry_minutes > s_cfg.weather_interval) s_retry_minutes = s_cfg.weather_interval;
+  if (s_retry_minutes > WEATHER_REFRESH_MIN) s_retry_minutes = WEATHER_REFRESH_MIN;
   DictionaryIterator *iter;
   if (app_message_outbox_begin(&iter) != APP_MSG_OK) {
     s_retry_minutes = 5;
     return;
   }
-  dict_write_uint8(iter, MESSAGE_KEY_WeatherReq, !s_temp_time || now < s_temp_time ? 2 : 1);
+  dict_write_uint8(iter, MESSAGE_KEY_WeatherReq, 1);
   if (app_message_outbox_send() != APP_MSG_OK) s_retry_minutes = 5;
 }
 
@@ -304,14 +288,6 @@ static void prv_inbox(DictionaryIterator *iter, void *context) {
   }
   if ((t = dict_find(iter, MESSAGE_KEY_WeatherEnabled))) {
     if (prv_set_bool(&s_cfg.weather, PERSIST_WEATHER, t->value->int32 != 0)) {
-      s_retry_minutes = 0;
-      dirty = true;
-    }
-  }
-  if ((t = dict_find(iter, MESSAGE_KEY_WeatherInterval))) {
-    int32_t minutes = t->value->int32;
-    if (minutes <= 0 || minutes > WEATHER_INTERVAL_MAX) minutes = WEATHER_INTERVAL_DEFAULT;
-    if (prv_set_int(&s_cfg.weather_interval, PERSIST_WEATHER_INTERVAL, minutes)) {
       s_retry_minutes = 0;
       dirty = true;
     }

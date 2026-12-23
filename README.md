@@ -29,7 +29,7 @@ The hours and minutes sit stacked on the right in a big block-art logo font, lik
 
 ## Quick start
 
-Requires a Pebble Time 2 (`emery`) and the Pebble phone app (with location access enabled if you want weather, fetched from [Open-Meteo](https://open-meteo.com/) with no account needed).
+Requires a Pebble Time 2 (`emery`) and the Pebble phone app (version 2.0.0 or later if you want weather).
 
 Install **nfo** from the [Pebble Appstore](https://apps.repebble.com/699a87eb6ebb487b866bd243), or download `nfo.pbw` from the [latest release](https://github.com/tylxr59/nfo/releases/latest) on your phone and open it with the Pebble app.
 
@@ -40,13 +40,13 @@ Open the watchface settings in the Pebble app to customize:
 - **Font:** Pick any of the 244 bundled fonts and their original DOS colour variants (grouped by family).
 - **Clock and leading zero:** Follow the watch's 12/24-hour setting or force either, with an optional leading zero (`08` vs `8`).
 - **Digit spacing:** Choose **Proportional** (each digit keeps its width, centred), **Monospaced** (fixed width so the time never shifts), or **Monospaced, centred**.
-- **Weather:** Toggle weather, pick Celsius or Fahrenheit, and set the refresh interval from 30 minutes to 3 hours. Unit changes use the current reading immediately. The watch shows `--` after three missed intervals or three hours, whichever is longer. Battery shows `+` while charging.
+- **Weather:** Toggle weather and pick Celsius or Fahrenheit. Unit changes use the current reading immediately. The watch shows `--` after three hours without a reading. Battery shows `+` while charging.
 
-Weather sends coordinates rounded to two decimal places to Open-Meteo. If GPS temporarily fails, the phone can reuse a fix less than 24 hours old. Turning weather off or receiving a location permission denial clears the saved fix. Failed requests retry with increasing delays starting at five minutes.
+Weather comes from the Pebble app's [weather plugin](https://developer.repebble.com/guides/plugins/preview/). nfo shows the first weather location you set up in the Pebble app, from the provider you chose there. It never looks up your coordinates or contacts a weather service itself.
 
 ## Troubleshooting
 
-- **Weather shows `--`:** Confirm weather is enabled in settings, the Pebble app has location permission, and your phone is connected.
+- **Weather shows `--`:** Confirm weather is enabled in nfo's settings, the Pebble app is version 2.0.0 or later with at least one weather location, nfo's Location permission is allowed on its page in the Pebble app, and your phone is connected.
 - **Settings didn't stick:** Reopen the settings page and tap Save while the watch is connected.
 
 ## Development checks
@@ -57,4 +57,4 @@ Use `npm run build` with your local Pebble SDK. After changing message keys, run
 
 ## Acknowledgements and license
 
-Code is licensed under the [MIT License](LICENSE). The bundled ANSI fonts come from the RoySAC collection (via [TheDraw Font Preview](https://thedraw.njb1966.com/) and picked using [TAAG](https://patorjk.com/software/taag/)) and belong to their original authors. CP437 side-strip fonts come from the Linux `kbd` console fonts, weather from [Open-Meteo](https://open-meteo.com/), and layout inspiration from the BRUTAL, Jealous, and Naive watchfaces.
+Code is licensed under the [MIT License](LICENSE). The bundled ANSI fonts come from the RoySAC collection (via [TheDraw Font Preview](https://thedraw.njb1966.com/) and picked using [TAAG](https://patorjk.com/software/taag/)) and belong to their original authors. CP437 side-strip fonts come from the Linux `kbd` console fonts, and layout inspiration from the BRUTAL, Jealous, and Naive watchfaces.

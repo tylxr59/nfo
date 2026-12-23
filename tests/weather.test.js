@@ -6,17 +6,27 @@ const vm = require('node:vm');
 const code = fs.readFileSync('src/pkjs/index.js', 'utf8');
 const minute = 60000;
 
-function phone(storage = {}, now = 1800000000000) {
-  const events = {}, messages = [], fixes = [], requests = [], timers = new Map();
-  const localStorage = {
-    getItem: k => storage[k] ?? null,
-    setItem: (k, v) => { storage[k] = String(v); },
-    removeItem: k => { delete storage[k]; }
-  };
+function phone({ storage = {}, plugins = true } = {}) {
+  let now = 1800000000000;
+  const events = {}, messages = [], subs = [];
   const module = {};
+  const Pebble = {
+    addEventListener: (key, fn) => { events[key] = fn; },
+    sendAppMessage: (value, ok, fail) => messages.push({ value, ok, fail })
+  };
+  if (plugins) Pebble.subscribeToSource = config => {
+    const sub = { config, live: true };
+    subs.push(sub);
+    return { unsubscribe() { sub.live = false; } };
+  };
   const env = {
-    module,
-    Date: { now: () => now }, localStorage, console: { log() {} },
+    module, Pebble,
+    Date: { now: () => now }, console: { log() {} },
+    localStorage: {
+      getItem: k => storage[k] ?? null,
+      setItem: (k, v) => { storage[k] = String(v); },
+      removeItem: k => { delete storage[k]; }
+    },
     require: key => ({
       './weather': module.exports,
       'message_keys': { WeatherReq: 10006 },
@@ -25,168 +35,114 @@ function phone(storage = {}, now = 1800000000000) {
       '@rebble/clay': class {
         getSettings(s) { storage['clay-settings'] = s; }
       }
-    })[key],
-    Pebble: {
-      addEventListener: (key, fn) => { events[key] = fn; },
-      sendAppMessage: (value, ok, fail) => messages.push({ value, ok, fail })
-    },
-    navigator: { geolocation: {
-      getCurrentPosition: (ok, fail) => fixes.push({ok, fail})
-    }},
-    XMLHttpRequest: class {
-      open(method, url) { this.url = url; }
-      send() { requests.push(this); }
-      abort() { this.aborted = true; }
-    },
-    setTimeout(fn, delay) { timers.set(fn, now + delay); return fn; },
-    clearTimeout(fn) { timers.delete(fn); }
+    })[key]
   };
   vm.runInNewContext(fs.readFileSync('src/pkjs/weather.js', 'utf8'), env);
   vm.runInNewContext(code, env);
   events.ready();
   return {
-    messages, fixes, requests,
-    advance(ms) {
-      now += ms;
-      for (const [fn, time] of timers) if (time <= now) { timers.delete(fn); fn(); }
-    },
+    messages, subs, storage,
+    temps: () => messages.filter(m => 'TempDeciC' in m.value).map(m => m.value.TempDeciC),
+    live: () => subs.filter(s => s.live).length,
+    advance(ms) { now += ms; },
     ask() { events.appmessage({payload:{10006:1}}); },
     save(settings) {
       events.webviewclosed({response:JSON.stringify(settings)});
       messages.at(-1).ok();
     },
-    locate() { fixes.at(-1).ok({coords:{latitude:42.123, longitude:-75.142}}); },
-    reply(t) {
-      const req = requests.at(-1);
-      req.status = 200;
-      req.responseText = JSON.stringify({current:{temperature_2m:t}});
-      req.onload();
+    update(value, unit = '°C', sub = subs.at(-1), validUntilMs = now + minute) {
+      sub.config.onData({ validUntilMs, instances: [
+        { instanceId: 'a', properties: { temperature: { numericValue: { value, unit } } } },
+        { instanceId: 'b', properties: { temperature: { numericValue: { value: 99, unit } } } }
+      ]});
     }
   };
 }
 
-test('settings sync, simultaneous requests and unit changes share one reading', () => {
-  const p = phone({'clay-settings':'{"Monospace":true}'});
+test('settings sync first, then one subscription to the first weather location', () => {
+  const p = phone({storage:{
+    'clay-settings':'{"Monospace":true}',
+    'nfo-last-location':'{}', 'nfo-weather-retry':'{}', 'nfo-weather-sent-deci-c':'1'
+  }});
   assert.equal(p.messages[0].value.DigitSpacing, 1);
+  assert.deepEqual(Object.keys(p.storage), ['clay-settings']);
   p.ask();
-  assert.equal(p.fixes.length, 0);
+  assert.equal(p.subs.length, 0);
   p.messages[0].ok();
-  p.ask();
-  p.locate();
-  p.save({TempUnit:'1'});
-  assert.doesNotMatch(p.requests[0].url, /fahrenheit/);
-  p.reply(-12.35);
-  assert.equal(p.messages.at(-1).value.TempDeciC, -124);
-  p.messages.at(-1).ok();
+  assert.equal(p.subs.length, 1);
+  assert.equal(p.subs[0].config.category + '/' + p.subs[0].config.item, 'weather/location');
+  p.update(-12.35);
+  assert.deepEqual(p.temps(), [-124]);
   p.save({FontName:'Greed (org)'});
-  p.save({DigitSpacing:'2'});
-  p.save({TempUnit:'0'});
-  p.advance(2000);
-  assert.equal(p.fixes.length, 1);
+  p.save({TempUnit:'1'});
+  assert.equal(p.subs.length, 1);
 });
 
-test('invalid weather never overwrites the last reading', () => {
-  for (const t of [null, undefined, '18', 101, -101]) {
-    const p = phone();
-    p.messages[0].ok();
-    p.locate();
-    p.reply(t);
-    assert.equal(p.messages.length, 1);
-  }
-});
-
-test('only temporary location errors can reuse a recent fix', () => {
-  const storage = {};
-  const p = phone(storage);
-  p.messages[0].ok();
-  p.locate();
-  p.reply(0);
-  p.messages.at(-1).ok();
-  const expired = phone({...storage}, 1800000000000 + 25*60*minute);
-  expired.messages[0].ok();
-  expired.fixes[0].fail({code:3});
-  assert.equal(expired.requests.length, 0);
-  p.advance(61*minute);
-  p.ask();
-  p.fixes.at(-1).fail({code:2});
-  assert.match(p.requests[1].url, /latitude=42.12&longitude=-75.14/);
-  p.requests[1].onerror();
-  p.advance(6*minute);
-  p.ask();
-  p.fixes.at(-1).fail({code:1});
-  assert.equal(p.requests.length, 2);
-  assert.equal(storage['nfo-last-location'], undefined);
-});
-
-test('timeouts back off across restarts, success resets, clock rollback recovers', () => {
-  const storage = {};
-  let p = phone(storage);
-  p.messages[0].ok();
-  p.locate();
-  p.advance(minute);
-  assert.ok(p.requests[0].aborted);
-  p.reply(42);
-  assert.equal(p.messages.length, 1);
-  p = phone(storage, 1800000000000 + 2*minute);
-  p.messages[0].ok();
-  assert.equal(p.fixes.length, 0);
-  p.advance(5*minute);
-  p.ask();
-  p.fixes[0].fail({code:3});
-  p.requests[0].onerror(); // the cached location allowed a second HTTP attempt
-  p.advance(6*minute);
-  p.ask();
-  assert.equal(p.fixes.length, 1);
-  p.advance(5*minute);
-  p.ask();
-  p.locate();
-  p.reply(0);
-  assert.equal(p.messages.at(-1).value.TempDeciC, 0);
-  p.messages.at(-1).ok();
-  const reset = phone(storage);
-  reset.messages[0].ok();
-  assert.equal(reset.fixes.length, 1);
-});
-
-test('disabling cancels late GPS and HTTP callbacks', () => {
+test('both Pebble app units become Celsius', () => {
   const p = phone();
   p.messages[0].ok();
-  p.save({WeatherEnabled:false});
-  p.locate();
-  assert.equal(p.requests.length, 0);
-  p.save({WeatherEnabled:true});
-  p.locate();
-  p.save({WeatherEnabled:false});
-  p.reply(22);
-  assert.ok(p.requests[0].aborted);
-  assert.equal(p.messages.length, 4);
+  p.update(72, '°F');
+  p.update(-40, '°F');
+  p.update(0);
+  assert.deepEqual(p.temps(), [222, -400, 0]);
 });
 
-test('a failed delivery retries at five minutes even after a slow fix', () => {
+test('missing or invalid weather never overwrites the last reading', () => {
   const p = phone();
   p.messages[0].ok();
-  p.advance(12000);
-  p.locate();
-  p.reply(25);
+  for (const t of [null, undefined, '18', NaN, 101, -101]) p.update(t);
+  p.update(20, 'K');
+  p.update(20, undefined, undefined, 1800000000000 - 181 * minute);
+  const { onData, onError } = p.subs[0].config;
+  onData({instances: []});
+  onData({instances: [{properties: {}}]});
+  onData({instances: [{properties: {temperature: {shortText: {text: '20°'}}}}]});
+  onError({code: 'PERMISSION_DENIED'});
+  assert.deepEqual(p.temps(), []);
+  p.update(20);
+  assert.deepEqual(p.temps(), [200]);
+});
+
+test('unchanged readings are resent only as a heartbeat, on request or after a failure', () => {
+  const p = phone();
+  p.messages[0].ok();
+  p.update(20);
+  p.advance(10 * minute);
+  p.update(20);
+  assert.equal(p.temps().length, 1);
+  p.advance(20 * minute);
+  p.update(20);
+  assert.equal(p.temps().length, 2);
   p.messages.at(-1).fail();
-  p.advance(5 * minute - 12000);
-  p.save({FontName:'CloudCitySlv'});
-  assert.equal(p.fixes.length, 1);
+  p.update(20);
+  assert.equal(p.temps().length, 3);
   p.ask();
-  assert.equal(p.fixes.length, 2);
+  assert.equal(p.live(), 1);
+  p.update(20);
+  assert.equal(p.temps().length, 4);
+  p.update(30, '°C', p.subs[0]);  // a late callback from the replaced subscription
+  assert.equal(p.temps().length, 4);
 });
 
-test('changing interval checks freshness and re-enabling resets backoff', () => {
+test('turning weather off ends the subscription and ignores late updates', () => {
   const p = phone();
   p.messages[0].ok();
-  p.locate();
-  p.reply(22.3);
-  p.messages.at(-1).ok();
-  p.advance(35 * minute);
-  p.save({WeatherInterval:'30'});
-  assert.equal(p.fixes.length, 2);
-  p.fixes.at(-1).fail({code:1});
   p.save({WeatherEnabled:false});
+  assert.equal(p.live(), 0);
+  p.update(22);
+  p.ask();
+  assert.deepEqual(p.temps(), []);
   p.save({WeatherEnabled:true});
-  assert.equal(p.fixes.length, 3);
+  assert.equal(p.live(), 1);
+  p.update(22);
+  assert.deepEqual(p.temps(), [220]);
+});
+
+test('older Pebble apps without plugins still get their settings', () => {
+  const p = phone({plugins: false});
+  p.messages[0].ok();
+  p.ask();
+  p.save({ClockMode:'2'});
+  assert.equal(p.messages.at(-1).value.ClockMode, 2);
+  assert.deepEqual(p.temps(), []);
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Weather now comes from the Pebble app instead of Open-Meteo, using the weather provider you chose and the first weather location you set up there. It needs Pebble app 2.0.0 or later. On older versions, weather shows `--`.
+- nfo no longer looks up your location or sends it to a weather service. Updating deletes the location that earlier versions saved on your phone.
+- Removed the Weather refresh setting, because the Pebble app now decides when to update the weather.
+- Removed internet access to Open-Meteo. The Pebble app may ask you to allow Location again so nfo can read the weather.
+
 ## 0.6.0
 
 - Sped up watchface redraws and font gallery previews while keeping all 1,021 variants and your saved settings.

@@ -1,6 +1,6 @@
 {
   "name": "nfo",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "author": "tylxr",
   "description": "A Pebble Time 2 watchface in the style of warez-scene .nfo files, with the time set in TheDraw ANSI fonts.",
@@ -23,8 +23,7 @@
     "sdkVersion": "3",
     "enableMultiJS": true,
     "capabilities": [
-      "configurable",
-      "location"
+      "configurable"
     ],
     "targetPlatforms": [
       "emery"
@@ -41,7 +40,6 @@
       "Temp",
       "WeatherReq",
       "DigitSpacing",
-      "WeatherInterval",
       "TempDeciC"
     ],
     "resources": {
@@ -64,15 +62,20 @@
       ]
     },
     "usesPermissions": [
-      "Location",
+      {
+        "name": "Location",
+        "reason": "To show the temperature at your weather location",
+        "required": false
+      },
       {
         "name": "Internet",
         "parameters": {
           "domains": [
-            "api.open-meteo.com",
             "tylxr59.github.io"
           ]
-        }
+        },
+        "reason": "To open the font gallery from the settings page",
+        "required": false
       }
     ]
   }

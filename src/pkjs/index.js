@@ -5,9 +5,7 @@ var fonts = require('./fonts');
 var clay = new Clay(clayConfig, null, { autoHandleEvents: false });
 
 var weather = require('./weather');
-var WEATHER_INTERVAL_DEFAULT = 60;
 var syncing = true;  // defer requests until ready has sent the initial settings
-var missingReading = false;
 var refreshPending = false;
 
 function loadSettings() {
@@ -48,6 +46,13 @@ function migrateSettings() {
   localStorage.setItem('clay-settings', JSON.stringify(s));
 }
 
+// Up to 0.6.0, nfo looked up the phone's location itself. Remove what that left behind.
+function clearLegacyWeather() {
+  ['nfo-last-location', 'nfo-weather-retry', 'nfo-weather-sent-deci-c'].forEach(function(key) {
+    localStorage.removeItem(key);
+  });
+}
+
 function settingsMessage(s) {
   return {
     FontId: fontIdFor(s.FontName),
@@ -55,34 +60,30 @@ function settingsMessage(s) {
     LeadingZero: bool(s.LeadingZero, true) ? 1 : 0,
     DigitSpacing: int(s.DigitSpacing, 0),
     TempUnit: int(s.TempUnit, 0),
-    WeatherEnabled: bool(s.WeatherEnabled, true) ? 1 : 0,
-    WeatherInterval: weatherInterval(s)
+    WeatherEnabled: weatherEnabled(s) ? 1 : 0
   };
 }
 
-function weatherInterval(s) {
-  var m = int(s.WeatherInterval, WEATHER_INTERVAL_DEFAULT);
-  return m > 0 && m <= 180 ? m : WEATHER_INTERVAL_DEFAULT;
+function weatherEnabled(s) {
+  return bool(s.WeatherEnabled, true);
 }
 
 function refreshWeather() {
   if (syncing || !refreshPending) return;
   refreshPending = false;
-  var s = loadSettings();
-  if (bool(s.WeatherEnabled, true)) weather.refresh(weatherInterval(s), missingReading);
-  missingReading = false;
+  if (weatherEnabled(loadSettings())) weather.start();
 }
 
 function syncSettings(previous) {
-  var settings = settingsMessage(loadSettings());
-  if (!settings.WeatherEnabled) {
-    weather.reset();
-    refreshPending = missingReading = false;
-  } else if (!previous || !bool(previous.WeatherEnabled, true) ||
-             weatherInterval(previous) !== settings.WeatherInterval) {
+  var s = loadSettings();
+  var settings = settingsMessage(s);
+  if (!weatherEnabled(s)) {
+    weather.stop();
+    refreshPending = false;
+  } else if (!previous || !weatherEnabled(previous)) {
     refreshPending = true;
   }
-  // Only the most recent save can start a fetch. Coalesce watch requests during sync.
+  // Only the most recent save can start the weather. Coalesce watch requests during sync.
   syncing = settings;
   function complete() {
     if (syncing !== settings) return;
@@ -97,6 +98,7 @@ function syncSettings(previous) {
 
 Pebble.addEventListener('ready', function() {
   migrateSettings();
+  clearLegacyWeather();
   syncSettings();
 });
 
@@ -106,7 +108,6 @@ Pebble.addEventListener('appmessage', function(e) {
   if (request === undefined) request = p[require('message_keys').WeatherReq];
   if (request !== undefined) {
     refreshPending = true;
-    missingReading = missingReading || request === 2;
     refreshWeather();
   }
 });

@@ -19,7 +19,7 @@ The time, in ANSI. nfo turns your Pebble Time 2 into an old warez-scene .nfo fil
 - 12 or 24 hour clock, optional leading zero
 - Proportional or monospaced digits
 
-Weather uses your phone's location and Open-Meteo (no account needed).
+Weather comes from the Pebble app, using your chosen provider and first weather location. It needs Pebble app 2.0.0 or later.
 
 ## Icons
 

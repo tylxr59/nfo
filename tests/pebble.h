@@ -83,7 +83,7 @@ static inline int persist_write_int(unsigned k, int32_t v) {
 enum {
   MESSAGE_KEY_FontId, MESSAGE_KEY_ClockMode, MESSAGE_KEY_LeadingZero, MESSAGE_KEY_TempUnit,
   MESSAGE_KEY_WeatherEnabled, MESSAGE_KEY_Temp, MESSAGE_KEY_WeatherReq, MESSAGE_KEY_DigitSpacing,
-  MESSAGE_KEY_WeatherInterval, MESSAGE_KEY_TempDeciC, KEY_COUNT
+  MESSAGE_KEY_TempDeciC, KEY_COUNT
 };
 typedef struct { int32_t int32; } TupleValue;
 typedef struct { TupleValue *value; } Tuple;

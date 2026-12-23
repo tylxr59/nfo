@@ -160,7 +160,6 @@ static void render(void) {
     now_test = 1795824000 + 3600 * hour + 60 * minute;
     s_cfg.leading_zero = zero;
     s_cfg.weather = true;
-    s_cfg.weather_interval = 60;
     s_temp_time = now_test;
     s_deci_c = wide ? -1000 : 70;
     s_batt = (BatteryChargeState){wide ? 100 : 87, wide, false};
